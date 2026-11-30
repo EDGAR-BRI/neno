@@ -4,75 +4,214 @@
     class="star-intro-overlay"
     :class="{ 'fade-out': isFading }"
     @click="dismissIntro"
+    @touchstart.passive="dismissIntro"
   >
-    <svg class="theater-svg" preserveAspectRatio="xMidYMid slice" viewBox="-100 -100 200 200"><defs><linearGradient id="goldIrisGrad" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" stop-color="#fff6c8"/><stop offset="50%" stop-color="#e5c158"/><stop offset="100%" stop-color="#9a7412"/></linearGradient><mask id="theaterStarHole"><path fill="#fff" d="M-400-400h800v800h-800z"/><path fill="#000" d="m0-50 14.7 30.9 32.9 3.6L23.5 7.6l5.9 32.9L0 23.5l-29.4 17 5.9-32.9-24.1-23.1 32.9-3.6Z" class="star-iris"/></mask></defs><path fill="#090a0d" d="M-400-400h800v800h-800z" mask="url(#theaterStarHole)"/><path fill="none" stroke="url(#goldIrisGrad)" stroke-width="1.8" d="m0-50 14.7 30.9 32.9 3.6L23.5 7.6l5.9 32.9L0 23.5l-29.4 17 5.9-32.9-24.1-23.1 32.9-3.6Z" class="star-iris-border" vector-effect="non-scaling-stroke"/></svg>
+    <canvas ref="canvasRef" class="intro-canvas" aria-hidden="true"></canvas>
 
-    <!-- Skip hint for guests -->
+    <div class="center-sparkle" :class="{ 'sparkle-fade': hasZoomStarted }">
+      <span class="sparkle-icon">🪩</span>
+      <p v-if="guestName" class="intro-guest-name">{{ guestName }}</p>
+    </div>
+
     <div class="tap-hint" :class="{ 'hint-fade': hasZoomStarted }">
-      <span>Toca para saltar</span>
+      Toca para abrir
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted, nextTick } from 'vue';
+import { getGuestFromUrl } from '../utils/guestUrl';
 
 const isVisible = ref(true);
-const isFading = ref(false);
 const hasZoomStarted = ref(false);
+const isFading = ref(false);
+const guestName = ref('');
+const canvasRef = ref<HTMLCanvasElement | null>(null);
+
+let rafId = 0;
+let startTimer = 0;
+let finishTimer = 0;
+
+// Precomputed 5-point star unit coordinates (counter-clockwise for evenodd cutout)
+const STAR_UNIT_POINTS: ReadonlyArray<[number, number]> = Array.from({ length: 10 }, (_, i) => {
+  const angle = -Math.PI / 2 - (i * Math.PI) / 5; // counter-clockwise from top point
+  const radius = i % 2 === 0 ? 1 : 0.42;
+  return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+});
+
+const easeInExpo = (t: number): number => {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  // Smooth start that accelerates seamlessly as the star opens past the card
+  return t < 0.35
+    ? 0.18 * Math.pow(t / 0.35, 2)
+    : 0.18 + 0.82 * Math.pow((t - 0.35) / 0.65, 2.4);
+};
+
+const drawFrame = (
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  starRadius: number
+) => {
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.beginPath();
+  // Outer curtain clockwise
+  ctx.rect(0, 0, w, h);
+
+  // Inner star counter-clockwise (creates crisp cutout via evenodd without expensive SVG masks)
+  if (starRadius > 0.5) {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    for (let i = 0; i < 10; i++) {
+      const [ux, uy] = STAR_UNIT_POINTS[i];
+      const px = cx + ux * starRadius;
+      const py = cy + uy * starRadius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  ctx.fillStyle = '#130c12';
+  ctx.fill('evenodd');
+
+  if (starRadius > 1.5) {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const [ux, uy] = STAR_UNIT_POINTS[i];
+      const px = cx + ux * starRadius;
+      const py = cy + uy * starRadius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = '#f2a7c3';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+};
+
+const cleanupTimers = () => {
+  if (rafId) cancelAnimationFrame(rafId);
+  if (startTimer) clearTimeout(startTimer);
+  if (finishTimer) clearTimeout(finishTimer);
+  rafId = 0;
+  startTimer = 0;
+  finishTimer = 0;
+};
+
+const finishIntro = () => {
+  cleanupTimers();
+  isVisible.value = false;
+  window.dispatchEvent(new CustomEvent('star-intro-finished'));
+};
 
 const dismissIntro = () => {
-  if (isFading.value) return;
+  if (!isVisible.value || isFading.value) return;
   isFading.value = true;
-  setTimeout(() => {
-    isVisible.value = false;
-  }, 450);
+  cleanupTimers();
+  finishTimer = window.setTimeout(finishIntro, 240);
+};
+
+const startIntroTimeline = async () => {
+  cleanupTimers();
+  await nextTick();
+
+  const canvas = canvasRef.value;
+  if (!canvas) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+
+  const ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) {
+    finishIntro();
+    return;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Reduced motion preference: quick crossfade without zoom
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    drawFrame(ctx, w, h, 0);
+    startTimer = window.setTimeout(() => {
+      isFading.value = true;
+      finishTimer = window.setTimeout(finishIntro, 260);
+    }, 250);
+    return;
+  }
+
+  // Initial solid curtain with center sparkle
+  drawFrame(ctx, w, h, 0);
+  const maxRadius = (Math.hypot(w * 0.5, h * 0.5) / 0.42) * 1.12;
+  const duration = 1150;
+
+  startTimer = window.setTimeout(() => {
+    hasZoomStarted.value = true;
+    const animStart = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - animStart;
+      const progress = Math.min(elapsed / duration, 1);
+      const radius = maxRadius * easeInExpo(progress);
+
+      drawFrame(ctx, w, h, radius);
+
+      if (progress >= 0.88 && !isFading.value) {
+        isFading.value = true;
+      }
+
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        finishTimer = window.setTimeout(finishIntro, 180);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+  }, 200);
+};
+
+const handleReplay = () => {
+  isVisible.value = true;
+  isFading.value = false;
+  hasZoomStarted.value = false;
+  startIntroTimeline();
 };
 
 onMounted(() => {
-  // Check if user requested replay via custom event
-  window.addEventListener('replay-star-intro', () => {
-    isVisible.value = true;
-    isFading.value = false;
-    hasZoomStarted.value = false;
-    startIntroTimeline();
-  });
-
+  guestName.value = getGuestFromUrl().name;
+  window.addEventListener('replay-star-intro', handleReplay);
   startIntroTimeline();
 });
 
-const startIntroTimeline = () => {
-  // Step 1: Initial black with center sparkle (300ms)
-  setTimeout(() => {
-    hasZoomStarted.value = true;
-  }, 350);
-
-  // Step 2: Star zoom expands (around 2.1s total)
-  setTimeout(() => {
-    isFading.value = true;
-  }, 2200);
-
-  // Step 3: Remove from DOM completely
-  setTimeout(() => {
-    isVisible.value = false;
-  }, 2650);
-};
+onUnmounted(() => {
+  cleanupTimers();
+  window.removeEventListener('replay-star-intro', handleReplay);
+});
 </script>
 
 <style scoped>
 .star-intro-overlay {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: 999999;
-  background: transparent;
+  z-index: 99999;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   user-select: none;
-  transition: opacity 0.45s ease-out;
+  touch-action: manipulation;
+  transition: opacity 0.24s ease-out;
+  will-change: opacity;
 }
 
 .star-intro-overlay.fade-out {
@@ -80,86 +219,55 @@ const startIntroTimeline = () => {
   pointer-events: none;
 }
 
-.theater-svg {
+.intro-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  display: block;
   pointer-events: none;
 }
 
-/* Star Iris Zoom Keyframe Animation */
-.star-iris,
-.star-iris-border {
-  transform-origin: 0px 0px;
-  animation: starTheaterZoom 2.2s cubic-bezier(0.55, 0.05, 0.2, 1) forwards;
-  will-change: transform;
-}
-
-.star-iris-border {
-  filter: drop-shadow(0 0 12px rgba(255, 235, 150, 0.85));
-}
-
-@keyframes starTheaterZoom {
-  0% {
-    transform: scale(0) rotate(0deg);
-    opacity: 0.9;
-  }
-  15% {
-    transform: scale(0.2) rotate(3deg);
-    opacity: 1;
-  }
-  35% {
-    transform: scale(0.9) rotate(8deg);
-  }
-  60% {
-    transform: scale(3.5) rotate(14deg);
-  }
-  85% {
-    transform: scale(15) rotate(22deg);
-  }
-  100% {
-    transform: scale(45) rotate(28deg);
-    opacity: 1;
-  }
-}
-
-/* Initial Sparkle in center */
 .center-sparkle {
   position: relative;
   z-index: 10;
-  font-size: 2.2rem;
-  color: #f7e28b;
-  animation: sparklePulse 0.8s ease-in-out infinite alternate;
-  transition: opacity 0.3s ease;
-  filter: drop-shadow(0 0 15px rgba(247, 226, 139, 0.9));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 2rem;
+  color: #f5b8cd;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  pointer-events: none;
+}
+
+.intro-guest-name {
+  font-family: 'Parisienne', 'Alex Brush', cursive;
+  font-size: 1.7rem;
+  color: #fff0f6;
+  text-shadow: 0 2px 10px rgba(212, 127, 160, 0.7);
 }
 
 .center-sparkle.sparkle-fade {
   opacity: 0;
-  transform: scale(1.5);
+  transform: scale(1.3);
 }
 
-@keyframes sparklePulse {
-  0% { transform: scale(0.85); opacity: 0.7; }
-  100% { transform: scale(1.2); opacity: 1; }
-}
-
-/* Tap to skip hint at the bottom */
 .tap-hint {
   position: absolute;
-  bottom: 30px;
+  bottom: 24px;
   font-family: 'Montserrat', sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 500;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.45);
-  background: rgba(0, 0, 0, 0.4);
-  padding: 6px 14px;
+  color: rgba(255, 240, 246, 0.6);
+  background: rgba(19, 12, 18, 0.65);
+  border: 1px solid rgba(242, 167, 195, 0.25);
+  padding: 5px 12px;
   border-radius: 99px;
-  backdrop-filter: blur(4px);
-  transition: opacity 0.4s ease;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
 }
 
 .tap-hint.hint-fade {
