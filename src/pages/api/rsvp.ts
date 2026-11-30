@@ -1,12 +1,5 @@
 import type { APIRoute } from 'astro';
-import {
-  createRecordId,
-  getStorageMode,
-  normalizeName,
-  readInvitations,
-  writeInvitations,
-  type InvitationRecord
-} from '../../lib/store';
+import { getStorageMode, sanitizePasses, upsertRsvp } from '../../lib/store';
 
 export const prerender = false;
 
@@ -44,56 +37,17 @@ export const POST: APIRoute = async ({ request }) => {
     }
     const cleanMessage =
       typeof body.message === 'string' ? body.message.trim().slice(0, 300) : '';
-    const cleanPasses =
-      typeof body.passes === 'number' && Number.isFinite(body.passes) && body.passes >= 1
-        ? Math.min(20, Math.floor(body.passes))
-        : null;
+    const cleanPasses = sanitizePasses(body.passes);
 
-    const existing = await readInvitations();
-    const now = new Date().toISOString();
+    const savedRecord = await upsertRsvp({
+      id: body.id,
+      name: cleanName,
+      passes: cleanPasses,
+      status: body.status,
+      song: cleanSong,
+      message: cleanMessage
+    });
 
-    let matchIndex = -1;
-    if (body.id) {
-      matchIndex = existing.findIndex((item) => item.id === body.id);
-    }
-    if (matchIndex === -1 && cleanName) {
-      const normalized = normalizeName(cleanName);
-      matchIndex = existing.findIndex((item) => normalizeName(item.name) === normalized);
-    }
-
-    let savedRecord: InvitationRecord;
-    let nextList: InvitationRecord[];
-
-    if (matchIndex !== -1) {
-      const current = existing[matchIndex];
-      savedRecord = {
-        ...current,
-        name: current.name || cleanName || 'Invitado',
-        passes: current.passes ?? cleanPasses,
-        sent: true,
-        rsvpStatus: body.status,
-        karaokeSong: cleanSong,
-        rsvpMessage: cleanMessage,
-        confirmedAt: now
-      };
-      nextList = [...existing];
-      nextList[matchIndex] = savedRecord;
-    } else {
-      savedRecord = {
-        id: createRecordId(),
-        name: cleanName || 'Invitado sin nombre',
-        passes: cleanPasses,
-        sent: true,
-        rsvpStatus: body.status,
-        karaokeSong: cleanSong,
-        rsvpMessage: cleanMessage,
-        createdAt: now,
-        confirmedAt: now
-      };
-      nextList = [savedRecord, ...existing];
-    }
-
-    await writeInvitations(nextList);
     return jsonResponse({ ok: true, invitation: savedRecord, storage: getStorageMode() });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unexpected error';

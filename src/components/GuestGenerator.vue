@@ -27,6 +27,23 @@
             <i class="fa-solid fa-download" aria-hidden="true"></i>
             JSON
           </button>
+          <input
+            ref="jsonFileInput"
+            type="file"
+            accept=".json,application/json"
+            class="sr-only-input"
+            @change="handleJsonFileSelect"
+          />
+          <button
+            type="button"
+            class="tool-btn"
+            :disabled="isSaving"
+            @click="triggerJsonImport"
+            title="Cargar respaldo JSON"
+          >
+            <i class="fa-solid fa-upload" aria-hidden="true"></i>
+            Importar
+          </button>
         </div>
       </div>
 
@@ -37,10 +54,15 @@
       </p>
     </header>
 
-    <!-- Storage Warning if production Redis is not yet configured -->
+    <!-- Storage Warning if production database is not yet configured -->
     <div v-if="storageError" class="alert-banner">
       <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
       <strong> Atención:</strong> {{ storageError }}
+    </div>
+
+    <div v-if="importSuccess" class="success-banner">
+      <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+      {{ importSuccess }}
     </div>
 
     <!-- Summary Stats Bar -->
@@ -236,14 +258,14 @@
           Agregar varios invitados a la vez
         </h2>
         <p class="helper-text">
-          Escribe un nombre por línea. Si quieres indicar pases, agrega una coma y el número (ej. <code>Sofía, 2</code>).
+          Escribe un nombre por línea (con coma para pases, ej. <code>Sofía, 2</code>) o pega enlaces ya enviados (<code>Nombre: https://...&amp;id=...</code>, opcional <code>| Canción</code>) para recuperarlos con su ID original.
         </p>
 
         <textarea
           v-model="batchInput"
           rows="4"
           class="batch-textarea"
-          placeholder="Sofía&#10;Valentina, 2&#10;Familia Pérez, 4"
+          placeholder="Sofía&#10;Valentina, 2&#10;Camila: https://tu-invitacion.com/?invitado=Camila&amp;id=abc123&#10;Luis: https://tu-invitacion.com/?invitado=Luis&amp;id=xyz789 | Provenza"
         ></textarea>
 
         <button
@@ -558,6 +580,8 @@ const statusFilter = ref<'all' | 'si' | 'pending' | 'no'>('all');
 const isLoading = ref(false);
 const isSaving = ref(false);
 const storageError = ref('');
+const importSuccess = ref('');
+const jsonFileInput = ref<HTMLInputElement | null>(null);
 
 const manualSongGuest = ref('');
 const manualSongTitle = ref('');
@@ -791,8 +815,61 @@ const importBatch = async () => {
     .map((line) => line.trim())
     .filter(Boolean);
 
-  const batch: Array<{ name: string; passes: number | null }> = [];
+  const batch: Array<{
+    id?: string;
+    name: string;
+    passes: number | null;
+    sent?: boolean;
+    rsvpStatus?: 'pending' | 'si' | 'no';
+    karaokeSong?: string;
+  }> = [];
+
   for (const line of lines) {
+    const urlMatch = line.match(/https?:\/\/[^\s|]+/i);
+    if (urlMatch) {
+      const pipeParts = line.split('|');
+      const songPart =
+        pipeParts.length > 1 ? pipeParts.slice(1).join('|').trim().slice(0, 120) : '';
+      const prefixBeforeUrl = line
+        .slice(0, urlMatch.index ?? 0)
+        .replace(/[:\-\s]+$/, '')
+        .trim();
+
+      try {
+        const parsedUrl = new URL(urlMatch[0]);
+        const id = (parsedUrl.searchParams.get('id') || '').trim().slice(0, 64);
+        const urlName = (
+          parsedUrl.searchParams.get('invitado') ||
+          parsedUrl.searchParams.get('nombre') ||
+          parsedUrl.searchParams.get('para') ||
+          ''
+        ).trim();
+        const name = (urlName || prefixBeforeUrl).slice(0, 60);
+        if (!name) continue;
+
+        let passes: number | null = null;
+        const rawPasses =
+          parsedUrl.searchParams.get('pases') || parsedUrl.searchParams.get('personas');
+        if (rawPasses) {
+          const parsed = Number.parseInt(rawPasses.trim(), 10);
+          if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 20) {
+            passes = parsed;
+          }
+        }
+
+        batch.push({
+          ...(id ? { id } : {}),
+          name,
+          passes,
+          sent: true,
+          ...(songPart ? { rsvpStatus: 'si', karaokeSong: songPart } : {})
+        });
+        continue;
+      } catch {
+        // Fallback to standard comma-separated parsing if URL is invalid
+      }
+    }
+
     const parts = line.split(',');
     const name = parts[0]?.trim().slice(0, 60);
     if (!name) continue;
@@ -931,6 +1008,61 @@ const exportJson = () => {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 };
+
+const triggerJsonImport = () => {
+  importSuccess.value = '';
+  storageError.value = '';
+  jsonFileInput.value?.click();
+};
+
+const handleJsonFileSelect = async (event: Event) => {
+  const input = event.target as HTMLInputElement | null;
+  const file = input?.files?.[0];
+  if (!file) return;
+
+  storageError.value = '';
+  importSuccess.value = '';
+  isSaving.value = true;
+
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text) as unknown;
+    const records = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { invitations?: unknown[] }).invitations)
+        ? (parsed as { invitations: unknown[] }).invitations
+        : null;
+
+    if (!records || records.length === 0) {
+      storageError.value = 'El archivo JSON no contiene una lista válida de invitados.';
+      return;
+    }
+
+    const res = await fetch('/api/invitations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ importJson: records })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      storageError.value = data.error || data.message || 'No se pudo importar el JSON.';
+      return;
+    }
+
+    if (Array.isArray(data.invitations)) {
+      guestList.value = data.invitations;
+    }
+    importSuccess.value = `Se cargaron ${data.importedCount ?? records.length} invitaciones desde JSON.`;
+    window.setTimeout(() => {
+      importSuccess.value = '';
+    }, 5000);
+  } catch {
+    storageError.value = 'No se pudo leer el archivo JSON. Verifica que tenga un formato válido.';
+  } finally {
+    isSaving.value = false;
+    if (input) input.value = '';
+  }
+};
 </script>
 
 <style scoped>
@@ -995,6 +1127,10 @@ const exportJson = () => {
   cursor: not-allowed;
 }
 
+.sr-only-input {
+  display: none;
+}
+
 .gen-badge {
   font-family: 'Montserrat', sans-serif;
   font-size: 0.66rem;
@@ -1030,6 +1166,20 @@ const exportJson = () => {
   font-family: 'Montserrat', sans-serif;
   font-size: 0.76rem;
   line-height: 1.4;
+}
+
+.success-banner {
+  background: rgba(16, 185, 129, 0.16);
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .stats-grid {

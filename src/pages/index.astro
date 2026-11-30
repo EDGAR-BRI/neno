@@ -8,10 +8,12 @@ import RsvpModal from '../components/RsvpModal.vue';
 import AddToCalendar from '../components/AddToCalendar.vue';
 import ScrollIndicator from '../components/ScrollIndicator.vue';
 import FullscreenToggle from '../components/FullscreenToggle.vue';
+import { ensureInvitationFromLink } from '../lib/store';
 
 export const prerender = false;
 
 const params = Astro.url.searchParams;
+const rawId = (params.get('id') || '').trim().slice(0, 64);
 const rawGuest = (
   params.get('invitado') ||
   params.get('nombre') ||
@@ -25,6 +27,18 @@ const guestPasses =
   Number.isFinite(parsedPasses) && parsedPasses >= 1 && parsedPasses <= 20
     ? parsedPasses
     : null;
+
+if (rawId && rawGuest) {
+  try {
+    await ensureInvitationFromLink({
+      id: rawId,
+      name: rawGuest,
+      passes: guestPasses
+    });
+  } catch {
+    // No interrumpir la carga de la invitación si falla la base de datos
+  }
+}
 
 const pageTitle = rawGuest
   ? `✨ ${rawGuest}, ¡estás invitado a los 17 de Nayed! 🪩🎀`

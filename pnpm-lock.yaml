@@ -14,6 +14,9 @@ importers:
       '@astrojs/vue':
         specifier: ^5.1.0
         version: 5.1.4(astro@5.18.2(@vercel/functions@2.2.13)(rollup@4.69.0)(typescript@5.9.3))(rollup@4.69.0)(vue@3.5.46(typescript@5.9.3))
+      '@neondatabase/serverless':
+        specifier: ^1.2.2
+        version: 1.2.2
       astro:
         specifier: ^5.4.2
         version: 5.18.2(@vercel/functions@2.2.13)(rollup@4.69.0)(typescript@5.9.3)
@@ -699,6 +702,10 @@ packages:
     resolution: {integrity: sha512-uwPAhccfFJlsfCxMYTwOdVfOz3xqyj8xYL3zJj8f0pb30tLohnnFPhLuqp4/qoEz8sNxe4SESZedcBojRefIzg==}
     engines: {node: '>=18'}
     hasBin: true
+
+  '@neondatabase/serverless@1.2.2':
+    resolution: {integrity: sha512-Zkq+/V9o34IKntqe8c0JMjxQ+MLF/t695x4IXHMKchHk/rn8rqpC1oZ3qouh1UFMDr/nRlrCtSlcsaxTmeclJg==}
+    engines: {node: '>=19.0.0'}
 
   '@oslojs/encoding@1.1.0':
     resolution: {integrity: sha512-70wQhgYmndg4GCPxPPxPGevRKqTIJ2Nh4OkiMWmDAVYsTQ+Ta7Sq+rPevXyXGdzr30/qZBnyOalCszoMxlyldQ==}
@@ -3094,6 +3101,8 @@ snapshots:
     transitivePeerDependencies:
       - encoding
       - supports-color
+
+  '@neondatabase/serverless@1.2.2': {}
 
   '@oslojs/encoding@1.1.0': {}
 

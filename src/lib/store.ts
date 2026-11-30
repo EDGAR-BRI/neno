@@ -1,7 +1,10 @@
+import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export type RsvpStatus = 'pending' | 'si' | 'no';
+
+export type StorageMode = 'neon' | 'redis' | 'vercel-tmp-json' | 'local-json';
 
 export interface InvitationRecord {
   id: string;
@@ -15,9 +18,51 @@ export interface InvitationRecord {
   confirmedAt: string | null;
 }
 
+export interface InvitationPatch {
+  sent?: boolean;
+  name?: string;
+  passes?: number | null;
+  rsvpStatus?: RsvpStatus;
+  karaokeSong?: string;
+  rsvpMessage?: string;
+}
+
+export interface RsvpUpsertInput {
+  id?: string;
+  name: string;
+  passes: number | null;
+  status: 'si' | 'no';
+  song: string;
+  message: string;
+}
+
+export interface LinkSyncInput {
+  id?: string;
+  name: string;
+  passes: number | null;
+  status?: 'si' | 'no';
+  song?: string;
+  message?: string;
+}
+
 const REDIS_KEY = 'nayed17:invitations';
 const LOCAL_DATA_FILE = path.join(process.cwd(), 'data', 'invitations.json');
 const VERCEL_TMP_FILE = '/tmp/nayed17-invitations.json';
+
+type SqlClient = NeonQueryFunction<false, false>;
+
+let schemaReadyPromise: Promise<void> | null = null;
+let schemaReadyUrl = '';
+
+function getDatabaseUrl(): string {
+  return (
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    import.meta.env.DATABASE_URL ||
+    import.meta.env.POSTGRES_URL ||
+    ''
+  ).trim();
+}
 
 function getRedisConfig(): { url: string; token: string } | null {
   const url =
@@ -48,7 +93,8 @@ function getJsonFilePath(): string {
   return isVercelRuntime() ? VERCEL_TMP_FILE : LOCAL_DATA_FILE;
 }
 
-export function getStorageMode(): 'redis' | 'vercel-tmp-json' | 'local-json' {
+export function getStorageMode(): StorageMode {
+  if (getDatabaseUrl()) return 'neon';
   if (getRedisConfig()) return 'redis';
   return isVercelRuntime() ? 'vercel-tmp-json' : 'local-json';
 }
@@ -61,6 +107,13 @@ export function normalizeName(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+export function sanitizePasses(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 1) {
+    return Math.min(20, Math.floor(value));
+  }
+  return null;
+}
+
 export function sanitizeRecords(raw: unknown): InvitationRecord[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -68,15 +121,11 @@ export function sanitizeRecords(raw: unknown): InvitationRecord[] {
     .map((item) => {
       const rsvpStatus: RsvpStatus =
         item.rsvpStatus === 'si' || item.rsvpStatus === 'no' ? item.rsvpStatus : 'pending';
-      const passes =
-        typeof item.passes === 'number' && Number.isFinite(item.passes) && item.passes >= 1
-          ? Math.min(20, Math.floor(item.passes))
-          : null;
 
       return {
         id: typeof item.id === 'string' && item.id ? item.id : createRecordId(),
         name: typeof item.name === 'string' ? item.name.slice(0, 60) : 'Invitado',
-        passes,
+        passes: sanitizePasses(item.passes),
         sent: Boolean(item.sent),
         rsvpStatus,
         karaokeSong: typeof item.karaokeSong === 'string' ? item.karaokeSong.slice(0, 120) : '',
@@ -90,12 +139,224 @@ export function sanitizeRecords(raw: unknown): InvitationRecord[] {
     });
 }
 
+function toIsoTimestamp(value: unknown, fallback: string): string;
+function toIsoTimestamp(value: unknown, fallback: null): string | null;
+function toIsoTimestamp(value: unknown, fallback: string | null): string | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? fallback : value.toISOString();
+  }
+  if (typeof value === 'string' && value) {
+    return value;
+  }
+  return fallback;
+}
+
+function mapRowToRecord(row: Record<string, unknown>): InvitationRecord {
+  const rsvpStatus: RsvpStatus =
+    row.rsvp_status === 'si' || row.rsvp_status === 'no' ? row.rsvp_status : 'pending';
+
+  return {
+    id: typeof row.id === 'string' && row.id ? row.id : createRecordId(),
+    name: typeof row.name === 'string' ? row.name.slice(0, 60) : 'Invitado',
+    passes: sanitizePasses(row.passes),
+    sent: Boolean(row.sent),
+    rsvpStatus,
+    karaokeSong: typeof row.karaoke_song === 'string' ? row.karaoke_song.slice(0, 120) : '',
+    rsvpMessage: typeof row.rsvp_message === 'string' ? row.rsvp_message.slice(0, 300) : '',
+    createdAt: toIsoTimestamp(row.created_at, new Date().toISOString()),
+    confirmedAt: toIsoTimestamp(row.confirmed_at, null)
+  };
+}
+
+async function ensureSchema(sql: SqlClient, dbUrl: string): Promise<void> {
+  if (!schemaReadyPromise || schemaReadyUrl !== dbUrl) {
+    schemaReadyUrl = dbUrl;
+    schemaReadyPromise = (async () => {
+      await sql`
+        CREATE TABLE IF NOT EXISTS invitations (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          passes INTEGER,
+          sent BOOLEAN NOT NULL DEFAULT FALSE,
+          rsvp_status TEXT NOT NULL DEFAULT 'pending',
+          karaoke_song TEXT NOT NULL DEFAULT '',
+          rsvp_message TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          confirmed_at TIMESTAMPTZ
+        )
+      `;
+    })().catch((err) => {
+      schemaReadyPromise = null;
+      throw err;
+    });
+  }
+  await schemaReadyPromise;
+}
+
+async function getReadyNeonClient(): Promise<SqlClient | null> {
+  const dbUrl = getDatabaseUrl();
+  if (!dbUrl) return null;
+  const sql = neon(dbUrl);
+  await ensureSchema(sql, dbUrl);
+  return sql;
+}
+
+async function readAllNeon(sql: SqlClient): Promise<InvitationRecord[]> {
+  const rows = await sql`
+    SELECT id, name, passes, sent, rsvp_status, karaoke_song, rsvp_message, created_at, confirmed_at
+    FROM invitations
+    ORDER BY created_at DESC, id DESC
+  `;
+  return rows.map((row) => mapRowToRecord(row));
+}
+
+async function insertRowsNeon(sql: SqlClient, records: InvitationRecord[]): Promise<void> {
+  for (const rec of records) {
+    await sql`
+      INSERT INTO invitations (
+        id, name, passes, sent, rsvp_status, karaoke_song, rsvp_message, created_at, confirmed_at
+      )
+      VALUES (
+        ${rec.id},
+        ${rec.name},
+        ${rec.passes},
+        ${rec.sent},
+        ${rec.rsvpStatus},
+        ${rec.karaokeSong},
+        ${rec.rsvpMessage},
+        ${rec.createdAt},
+        ${rec.confirmedAt}
+      )
+      ON CONFLICT (id) DO NOTHING
+    `;
+  }
+}
+
+function applyInvitationPatch(
+  current: InvitationRecord,
+  patch: InvitationPatch
+): InvitationRecord {
+  const hasStatusChange =
+    patch.rsvpStatus === 'pending' || patch.rsvpStatus === 'si' || patch.rsvpStatus === 'no';
+
+  return {
+    ...current,
+    ...(typeof patch.sent === 'boolean' ? { sent: patch.sent } : {}),
+    ...(typeof patch.name === 'string' && patch.name.trim()
+      ? { name: patch.name.trim().slice(0, 60) }
+      : {}),
+    ...(patch.passes !== undefined ? { passes: sanitizePasses(patch.passes) } : {}),
+    ...(hasStatusChange
+      ? {
+          rsvpStatus: patch.rsvpStatus,
+          confirmedAt:
+            patch.rsvpStatus === 'pending' ? null : current.confirmedAt || new Date().toISOString()
+        }
+      : {}),
+    ...(typeof patch.karaokeSong === 'string'
+      ? { karaokeSong: patch.karaokeSong.trim().slice(0, 120) }
+      : {}),
+    ...(typeof patch.rsvpMessage === 'string'
+      ? { rsvpMessage: patch.rsvpMessage.trim().slice(0, 300) }
+      : {})
+  };
+}
+
+function buildRsvpRecord(
+  current: InvitationRecord | null,
+  input: RsvpUpsertInput,
+  now: string
+): InvitationRecord {
+  if (current) {
+    return {
+      ...current,
+      name: current.name || input.name || 'Invitado',
+      passes: current.passes ?? input.passes,
+      sent: true,
+      rsvpStatus: input.status,
+      karaokeSong: input.song,
+      rsvpMessage: input.message,
+      confirmedAt: now
+    };
+  }
+
+  const cleanId = typeof input.id === 'string' ? input.id.trim().slice(0, 64) : '';
+  return {
+    id: cleanId || createRecordId(),
+    name: input.name || 'Invitado sin nombre',
+    passes: input.passes,
+    sent: true,
+    rsvpStatus: input.status,
+    karaokeSong: input.song,
+    rsvpMessage: input.message,
+    createdAt: now,
+    confirmedAt: now
+  };
+}
+
+async function findNeonInvitation(
+  sql: SqlClient,
+  id: string,
+  name: string
+): Promise<InvitationRecord | null> {
+  let matchedRows: Record<string, unknown>[] = [];
+  if (id) {
+    matchedRows = await sql`
+      SELECT id, name, passes, sent, rsvp_status, karaoke_song, rsvp_message, created_at, confirmed_at
+      FROM invitations
+      WHERE id = ${id}
+      LIMIT 1
+    `;
+  }
+  if (matchedRows.length === 0 && name) {
+    const normalized = normalizeName(name);
+    matchedRows = await sql`
+      SELECT id, name, passes, sent, rsvp_status, karaoke_song, rsvp_message, created_at, confirmed_at
+      FROM invitations
+      WHERE LOWER(REGEXP_REPLACE(BTRIM(name), '\\s+', ' ', 'g')) = ${normalized}
+      LIMIT 1
+    `;
+  }
+  return matchedRows.length > 0 ? mapRowToRecord(matchedRows[0]) : null;
+}
+
+async function updateRowNeon(sql: SqlClient, record: InvitationRecord): Promise<void> {
+  await sql`
+    UPDATE invitations
+    SET
+      name = ${record.name},
+      passes = ${record.passes},
+      sent = ${record.sent},
+      rsvp_status = ${record.rsvpStatus},
+      karaoke_song = ${record.karaokeSong},
+      rsvp_message = ${record.rsvpMessage},
+      confirmed_at = ${record.confirmedAt}
+    WHERE id = ${record.id}
+  `;
+}
+
+function findFallbackInvitationIndex(
+  existing: InvitationRecord[],
+  id: string,
+  name: string
+): number {
+  let matchIndex = -1;
+  if (id) {
+    matchIndex = existing.findIndex((item) => item.id === id);
+  }
+  if (matchIndex === -1 && name) {
+    const normalized = normalizeName(name);
+    matchIndex = existing.findIndex((item) => normalizeName(item.name) === normalized);
+  }
+  return matchIndex;
+}
+
 async function readJsonFromFile(filePath: string): Promise<InvitationRecord[]> {
   const content = await readFile(filePath, 'utf-8');
   return sanitizeRecords(JSON.parse(content));
 }
 
-export async function readInvitations(): Promise<InvitationRecord[]> {
+async function readFallbackInvitations(): Promise<InvitationRecord[]> {
   const redis = getRedisConfig();
   if (redis) {
     const res = await fetch(`${redis.url}/get/${encodeURIComponent(REDIS_KEY)}`, {
@@ -134,7 +395,7 @@ export async function readInvitations(): Promise<InvitationRecord[]> {
   }
 }
 
-export async function writeInvitations(records: InvitationRecord[]): Promise<void> {
+async function writeFallbackInvitations(records: InvitationRecord[]): Promise<void> {
   const clean = sanitizeRecords(records);
   const redis = getRedisConfig();
 
@@ -166,4 +427,330 @@ export async function writeInvitations(records: InvitationRecord[]): Promise<voi
     }
     throw err;
   }
+}
+
+export async function readInvitations(): Promise<InvitationRecord[]> {
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    return readAllNeon(sql);
+  }
+  return readFallbackInvitations();
+}
+
+export async function insertInvitations(records: InvitationRecord[]): Promise<InvitationRecord[]> {
+  const clean = sanitizeRecords(records);
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    if (clean.length > 0) {
+      await insertRowsNeon(sql, clean);
+    }
+    return readAllNeon(sql);
+  }
+
+  const existing = await readFallbackInvitations();
+  const seenIds = new Set(existing.map((item) => item.id));
+  const newRecords = clean.filter((item) => {
+    if (seenIds.has(item.id)) return false;
+    seenIds.add(item.id);
+    return true;
+  });
+  if (newRecords.length === 0) return existing;
+  const updatedList = [...newRecords, ...existing];
+  await writeFallbackInvitations(updatedList);
+  return updatedList;
+}
+
+export async function restoreInvitationsIfEmpty(
+  records: InvitationRecord[]
+): Promise<InvitationRecord[]> {
+  const restored = sanitizeRecords(records);
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    const countRows = await sql`SELECT COUNT(*)::int AS count FROM invitations`;
+    const count = Number(countRows[0]?.count ?? 0);
+    if (count === 0 && restored.length > 0) {
+      await insertRowsNeon(sql, restored);
+    }
+    return readAllNeon(sql);
+  }
+
+  const existing = await readFallbackInvitations();
+  if (existing.length > 0) return existing;
+  if (restored.length > 0) {
+    await writeFallbackInvitations(restored);
+  }
+  return restored;
+}
+
+export async function updateInvitation(
+  id: string,
+  patch: InvitationPatch
+): Promise<{ updated: InvitationRecord | null; invitations: InvitationRecord[] }> {
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    const rows = await sql`
+      SELECT id, name, passes, sent, rsvp_status, karaoke_song, rsvp_message, created_at, confirmed_at
+      FROM invitations
+      WHERE id = ${id}
+      LIMIT 1
+    `;
+    if (rows.length === 0) {
+      return { updated: null, invitations: [] };
+    }
+
+    const current = mapRowToRecord(rows[0]);
+    const updated = applyInvitationPatch(current, patch);
+
+    await sql`
+      UPDATE invitations
+      SET
+        name = ${updated.name},
+        passes = ${updated.passes},
+        sent = ${updated.sent},
+        rsvp_status = ${updated.rsvpStatus},
+        karaoke_song = ${updated.karaokeSong},
+        rsvp_message = ${updated.rsvpMessage},
+        confirmed_at = ${updated.confirmedAt}
+      WHERE id = ${id}
+    `;
+
+    return { updated, invitations: await readAllNeon(sql) };
+  }
+
+  const existing = await readFallbackInvitations();
+  const index = existing.findIndex((item) => item.id === id);
+  if (index === -1) {
+    return { updated: null, invitations: existing };
+  }
+
+  const updated = applyInvitationPatch(existing[index], patch);
+  const nextList = [...existing];
+  nextList[index] = updated;
+  await writeFallbackInvitations(nextList);
+
+  return { updated, invitations: nextList };
+}
+
+export async function upsertRsvp(input: RsvpUpsertInput): Promise<InvitationRecord> {
+  const now = new Date().toISOString();
+  const cleanId = typeof input.id === 'string' ? input.id.trim().slice(0, 64) : '';
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    const current = await findNeonInvitation(sql, cleanId, input.name);
+    const saved = buildRsvpRecord(current, input, now);
+
+    if (current) {
+      await updateRowNeon(sql, saved);
+    } else {
+      await insertRowsNeon(sql, [saved]);
+    }
+
+    return saved;
+  }
+
+  const existing = await readFallbackInvitations();
+  const matchIndex = findFallbackInvitationIndex(existing, cleanId, input.name);
+
+  const current = matchIndex !== -1 ? existing[matchIndex] : null;
+  const saved = buildRsvpRecord(current, input, now);
+  const nextList = [...existing];
+
+  if (matchIndex !== -1) {
+    nextList[matchIndex] = saved;
+  } else {
+    nextList.unshift(saved);
+  }
+
+  await writeFallbackInvitations(nextList);
+  return saved;
+}
+
+export async function ensureInvitationFromLink(
+  input: LinkSyncInput
+): Promise<InvitationRecord | null> {
+  const cleanId = typeof input.id === 'string' ? input.id.trim().slice(0, 64) : '';
+  const cleanName = typeof input.name === 'string' ? input.name.trim().slice(0, 60) : '';
+  if (!cleanName && !cleanId) return null;
+
+  const cleanPasses = sanitizePasses(input.passes);
+  const hasStatus = input.status === 'si' || input.status === 'no';
+  const cleanStatus: RsvpStatus = hasStatus ? input.status! : 'pending';
+  const cleanSong =
+    input.status === 'si' && typeof input.song === 'string' ? input.song.trim().slice(0, 120) : '';
+  const cleanMessage =
+    typeof input.message === 'string' ? input.message.trim().slice(0, 300) : '';
+  const now = new Date().toISOString();
+
+  const buildRecoveredRecord = (current: InvitationRecord | null): InvitationRecord => {
+    if (!current) {
+      return {
+        id: cleanId || createRecordId(),
+        name: cleanName || 'Invitado',
+        passes: cleanPasses,
+        sent: true,
+        rsvpStatus: cleanStatus,
+        karaokeSong: cleanSong,
+        rsvpMessage: cleanMessage,
+        createdAt: now,
+        confirmedAt: hasStatus ? now : null
+      };
+    }
+
+    return {
+      ...current,
+      name: current.name || cleanName || 'Invitado',
+      passes: current.passes ?? cleanPasses,
+      sent: true,
+      rsvpStatus: input.status!,
+      karaokeSong: cleanSong,
+      rsvpMessage: cleanMessage,
+      confirmedAt: now
+    };
+  };
+
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    const current = await findNeonInvitation(sql, cleanId, cleanName);
+    if (!current) {
+      const created = buildRecoveredRecord(null);
+      await insertRowsNeon(sql, [created]);
+      return (await findNeonInvitation(sql, created.id, created.name)) ?? created;
+    }
+
+    if (hasStatus && current.rsvpStatus === 'pending') {
+      const updated = buildRecoveredRecord(current);
+      await updateRowNeon(sql, updated);
+      return updated;
+    }
+
+    return current;
+  }
+
+  const existing = await readFallbackInvitations();
+  const matchIndex = findFallbackInvitationIndex(existing, cleanId, cleanName);
+
+  if (matchIndex === -1) {
+    const created = buildRecoveredRecord(null);
+    await writeFallbackInvitations([created, ...existing]);
+    return created;
+  }
+
+  const current = existing[matchIndex];
+  if (hasStatus && current.rsvpStatus === 'pending') {
+    const updated = buildRecoveredRecord(current);
+    const nextList = [...existing];
+    nextList[matchIndex] = updated;
+    await writeFallbackInvitations(nextList);
+    return updated;
+  }
+
+  return current;
+}
+
+export async function importInvitationsMerge(
+  rawRecords: unknown[]
+): Promise<{ importedCount: number; invitations: InvitationRecord[] }> {
+  const clean = sanitizeRecords(rawRecords);
+  if (clean.length === 0) {
+    return { importedCount: 0, invitations: await readInvitations() };
+  }
+
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    for (const rec of clean) {
+      await sql`
+        INSERT INTO invitations (
+          id, name, passes, sent, rsvp_status, karaoke_song, rsvp_message, created_at, confirmed_at
+        )
+        VALUES (
+          ${rec.id},
+          ${rec.name},
+          ${rec.passes},
+          ${rec.sent},
+          ${rec.rsvpStatus},
+          ${rec.karaokeSong},
+          ${rec.rsvpMessage},
+          ${rec.createdAt},
+          ${rec.confirmedAt}
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          sent = invitations.sent OR EXCLUDED.sent,
+          rsvp_status = CASE
+            WHEN invitations.rsvp_status = 'pending' AND EXCLUDED.rsvp_status <> 'pending'
+            THEN EXCLUDED.rsvp_status
+            ELSE invitations.rsvp_status
+          END,
+          karaoke_song = CASE
+            WHEN invitations.karaoke_song = '' AND EXCLUDED.karaoke_song <> ''
+            THEN EXCLUDED.karaoke_song
+            ELSE invitations.karaoke_song
+          END,
+          rsvp_message = CASE
+            WHEN invitations.rsvp_message = '' AND EXCLUDED.rsvp_message <> ''
+            THEN EXCLUDED.rsvp_message
+            ELSE invitations.rsvp_message
+          END,
+          confirmed_at = COALESCE(invitations.confirmed_at, EXCLUDED.confirmed_at)
+      `;
+    }
+    return { importedCount: clean.length, invitations: await readAllNeon(sql) };
+  }
+
+  const existing = await readFallbackInvitations();
+  const byId = new Map<string, number>();
+  const nextList = [...existing];
+  nextList.forEach((item, idx) => byId.set(item.id, idx));
+
+  const newEntries: InvitationRecord[] = [];
+  for (const rec of clean) {
+    const existingIdx = byId.get(rec.id);
+    if (existingIdx === undefined) {
+      newEntries.push(rec);
+      byId.set(rec.id, -1);
+      continue;
+    }
+
+    if (existingIdx >= 0) {
+      const current = nextList[existingIdx];
+      nextList[existingIdx] = {
+        ...current,
+        sent: current.sent || rec.sent,
+        rsvpStatus:
+          current.rsvpStatus === 'pending' && rec.rsvpStatus !== 'pending'
+            ? rec.rsvpStatus
+            : current.rsvpStatus,
+        karaokeSong: !current.karaokeSong && rec.karaokeSong ? rec.karaokeSong : current.karaokeSong,
+        rsvpMessage: !current.rsvpMessage && rec.rsvpMessage ? rec.rsvpMessage : current.rsvpMessage,
+        confirmedAt: current.confirmedAt ?? rec.confirmedAt
+      };
+    }
+  }
+
+  const mergedList = [...newEntries, ...nextList];
+  await writeFallbackInvitations(mergedList);
+  return { importedCount: clean.length, invitations: mergedList };
+}
+
+export async function deleteInvitation(id: string): Promise<InvitationRecord[]> {
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    await sql`DELETE FROM invitations WHERE id = ${id}`;
+    return readAllNeon(sql);
+  }
+
+  const existing = await readFallbackInvitations();
+  const nextList = existing.filter((item) => item.id !== id);
+  await writeFallbackInvitations(nextList);
+  return nextList;
+}
+
+export async function deleteAllInvitations(): Promise<InvitationRecord[]> {
+  const sql = await getReadyNeonClient();
+  if (sql) {
+    await sql`DELETE FROM invitations`;
+    return [];
+  }
+
+  await writeFallbackInvitations([]);
+  return [];
 }

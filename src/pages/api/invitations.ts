@@ -1,10 +1,16 @@
 import type { APIRoute } from 'astro';
 import {
   createRecordId,
+  deleteAllInvitations,
+  deleteInvitation,
+  ensureInvitationFromLink,
   getStorageMode,
+  importInvitationsMerge,
+  insertInvitations,
   readInvitations,
-  sanitizeRecords,
-  writeInvitations,
+  restoreInvitationsIfEmpty,
+  sanitizePasses,
+  updateInvitation,
   type InvitationRecord
 } from '../../lib/store';
 
@@ -25,13 +31,6 @@ function handleError(err: unknown): Response {
   return jsonResponse({ error: message }, 500);
 }
 
-function sanitizePasses(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value) && value >= 1) {
-    return Math.min(20, Math.floor(value));
-  }
-  return null;
-}
-
 export const GET: APIRoute = async () => {
   try {
     const invitations = await readInvitations();
@@ -48,25 +47,66 @@ export const POST: APIRoute = async ({ request }) => {
       passes?: number | null;
       karaokeSong?: string;
       rsvpStatus?: 'pending' | 'si' | 'no';
-      batch?: Array<{ name?: string; passes?: number | null }>;
+      batch?: Array<{
+        id?: string;
+        name?: string;
+        passes?: number | null;
+        sent?: boolean;
+        rsvpStatus?: 'pending' | 'si' | 'no';
+        karaokeSong?: string;
+        rsvpMessage?: string;
+      }>;
       restore?: unknown[];
+      importJson?: unknown[];
+      syncFromLink?: {
+        id?: string;
+        name?: string;
+        passes?: number | null;
+        status?: 'si' | 'no';
+        song?: string;
+        message?: string;
+      };
     };
 
-    if (Array.isArray(body.restore)) {
-      const restored = sanitizeRecords(body.restore);
-      const existing = await readInvitations();
-      const merged = existing.length > 0 ? existing : restored;
-      if (existing.length === 0 && restored.length > 0) {
-        await writeInvitations(merged);
+    if (Array.isArray(body.importJson)) {
+      const { importedCount, invitations } = await importInvitationsMerge(body.importJson);
+      if (importedCount === 0) {
+        return jsonResponse({ error: 'El JSON no contiene invitados válidos' }, 400);
       }
       return jsonResponse({
-        created: merged,
-        invitations: merged,
+        ok: true,
+        importedCount,
+        invitations,
         storage: getStorageMode()
       });
     }
 
-    const existing = await readInvitations();
+    if (body.syncFromLink && typeof body.syncFromLink === 'object') {
+      const link = body.syncFromLink;
+      const invitation = await ensureInvitationFromLink({
+        id: link.id,
+        name: typeof link.name === 'string' ? link.name : '',
+        passes: sanitizePasses(link.passes),
+        status: link.status === 'si' || link.status === 'no' ? link.status : undefined,
+        song: typeof link.song === 'string' ? link.song : undefined,
+        message: typeof link.message === 'string' ? link.message : undefined
+      });
+      return jsonResponse({
+        ok: true,
+        invitation,
+        storage: getStorageMode()
+      });
+    }
+
+    if (Array.isArray(body.restore)) {
+      const invitations = await restoreInvitationsIfEmpty(body.restore);
+      return jsonResponse({
+        created: invitations,
+        invitations,
+        storage: getStorageMode()
+      });
+    }
+
     const now = new Date().toISOString();
     const created: InvitationRecord[] = [];
 
@@ -74,16 +114,29 @@ export const POST: APIRoute = async ({ request }) => {
       for (const entry of body.batch) {
         const cleanName = typeof entry.name === 'string' ? entry.name.trim().slice(0, 60) : '';
         if (!cleanName) continue;
+        const cleanId =
+          typeof entry.id === 'string' && entry.id.trim()
+            ? entry.id.trim().slice(0, 64)
+            : createRecordId();
+        const status =
+          entry.rsvpStatus === 'si' || entry.rsvpStatus === 'no' ? entry.rsvpStatus : 'pending';
+        const cleanSong =
+          status === 'si' && typeof entry.karaokeSong === 'string'
+            ? entry.karaokeSong.trim().slice(0, 120)
+            : '';
+        const cleanMessage =
+          typeof entry.rsvpMessage === 'string' ? entry.rsvpMessage.trim().slice(0, 300) : '';
+
         created.push({
-          id: createRecordId(),
+          id: cleanId,
           name: cleanName,
           passes: sanitizePasses(entry.passes),
-          sent: false,
-          rsvpStatus: 'pending',
-          karaokeSong: '',
-          rsvpMessage: '',
+          sent: Boolean(entry.sent),
+          rsvpStatus: status,
+          karaokeSong: cleanSong,
+          rsvpMessage: cleanMessage,
           createdAt: now,
-          confirmedAt: null
+          confirmedAt: status === 'pending' ? null : now
         });
       }
     } else {
@@ -113,8 +166,7 @@ export const POST: APIRoute = async ({ request }) => {
       return jsonResponse({ error: 'No se recibieron invitados válidos' }, 400);
     }
 
-    const updatedList = [...created, ...existing];
-    await writeInvitations(updatedList);
+    const updatedList = await insertInvitations(created);
     return jsonResponse(
       { created, invitations: updatedList, storage: getStorageMode() },
       201
@@ -140,39 +192,20 @@ export const PATCH: APIRoute = async ({ request }) => {
       return jsonResponse({ error: 'ID requerido' }, 400);
     }
 
-    const existing = await readInvitations();
-    const index = existing.findIndex((item) => item.id === body.id);
-    if (index === -1) {
+    const { updated, invitations } = await updateInvitation(body.id, {
+      sent: body.sent,
+      name: body.name,
+      passes: body.passes,
+      rsvpStatus: body.rsvpStatus,
+      karaokeSong: body.karaokeSong,
+      rsvpMessage: body.rsvpMessage
+    });
+
+    if (!updated) {
       return jsonResponse({ error: 'Invitación no encontrada' }, 404);
     }
 
-    const current = existing[index];
-    const updated: InvitationRecord = {
-      ...current,
-      ...(typeof body.sent === 'boolean' ? { sent: body.sent } : {}),
-      ...(typeof body.name === 'string' && body.name.trim()
-        ? { name: body.name.trim().slice(0, 60) }
-        : {}),
-      ...(body.passes !== undefined ? { passes: sanitizePasses(body.passes) } : {}),
-      ...(body.rsvpStatus === 'pending' || body.rsvpStatus === 'si' || body.rsvpStatus === 'no'
-        ? {
-            rsvpStatus: body.rsvpStatus,
-            confirmedAt: body.rsvpStatus === 'pending' ? null : current.confirmedAt || new Date().toISOString()
-          }
-        : {}),
-      ...(typeof body.karaokeSong === 'string'
-        ? { karaokeSong: body.karaokeSong.trim().slice(0, 120) }
-        : {}),
-      ...(typeof body.rsvpMessage === 'string'
-        ? { rsvpMessage: body.rsvpMessage.trim().slice(0, 300) }
-        : {})
-    };
-
-    const nextList = [...existing];
-    nextList[index] = updated;
-    await writeInvitations(nextList);
-
-    return jsonResponse({ updated, invitations: nextList, storage: getStorageMode() });
+    return jsonResponse({ updated, invitations, storage: getStorageMode() });
   } catch (err) {
     return handleError(err);
   }
@@ -181,18 +214,16 @@ export const PATCH: APIRoute = async ({ request }) => {
 export const DELETE: APIRoute = async ({ request }) => {
   try {
     const body = (await request.json()) as { id?: string; all?: boolean };
-    const existing = await readInvitations();
 
     let nextList: InvitationRecord[];
     if (body.all === true) {
-      nextList = [];
+      nextList = await deleteAllInvitations();
     } else if (body.id) {
-      nextList = existing.filter((item) => item.id !== body.id);
+      nextList = await deleteInvitation(body.id);
     } else {
       return jsonResponse({ error: 'Se requiere id o all=true' }, 400);
     }
 
-    await writeInvitations(nextList);
     return jsonResponse({ invitations: nextList, storage: getStorageMode() });
   } catch (err) {
     return handleError(err);

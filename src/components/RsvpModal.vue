@@ -118,6 +118,18 @@
 import { ref, onMounted } from 'vue';
 import { getGuestFromUrl } from '../utils/guestUrl';
 
+const MY_RSVP_STORAGE_PREFIX = 'nayed17_my_rsvp_v1:';
+
+interface StoredLocalRsvp {
+  id: string;
+  name: string;
+  passes: number | null;
+  status: 'si' | 'no';
+  song: string;
+  message: string;
+  savedAt: string;
+}
+
 const isOpen = ref(false);
 const guestId = ref('');
 const guestName = ref('');
@@ -128,6 +140,43 @@ const karaokeSong = ref('');
 const songError = ref('');
 const customMessage = ref('');
 
+function getLocalRsvpStorageKey(id: string, name: string): string {
+  const keyPart = id.trim() || name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return keyPart ? `${MY_RSVP_STORAGE_PREFIX}${keyPart}` : '';
+}
+
+function readLocalRsvp(id: string, name: string): StoredLocalRsvp | null {
+  try {
+    const key = getLocalRsvpStorageKey(id, name);
+    if (!key) return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredLocalRsvp>;
+    if (parsed.status !== 'si' && parsed.status !== 'no') return null;
+    return {
+      id: typeof parsed.id === 'string' ? parsed.id : id,
+      name: typeof parsed.name === 'string' ? parsed.name : name,
+      passes: typeof parsed.passes === 'number' ? parsed.passes : null,
+      status: parsed.status,
+      song: typeof parsed.song === 'string' ? parsed.song : '',
+      message: typeof parsed.message === 'string' ? parsed.message : '',
+      savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : ''
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalRsvp(record: StoredLocalRsvp) {
+  try {
+    const key = getLocalRsvpStorageKey(record.id, record.name);
+    if (!key) return;
+    localStorage.setItem(key, JSON.stringify(record));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 onMounted(() => {
   const info = getGuestFromUrl();
   if (info.id) guestId.value = info.id;
@@ -136,6 +185,36 @@ onMounted(() => {
     hasUrlGuestName.value = true;
   }
   if (info.passes) guestPasses.value = info.passes;
+
+  const savedLocal = readLocalRsvp(info.id, info.name);
+  if (savedLocal) {
+    attendanceStatus.value = savedLocal.status;
+    karaokeSong.value = savedLocal.song;
+    customMessage.value = savedLocal.message;
+  }
+
+  if (info.id || (savedLocal && (info.name || savedLocal.name))) {
+    void fetch('/api/invitations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        syncFromLink: {
+          id: info.id || savedLocal?.id || undefined,
+          name: info.name || savedLocal?.name || '',
+          passes: info.passes ?? savedLocal?.passes ?? null,
+          ...(savedLocal
+            ? {
+                status: savedLocal.status,
+                song: savedLocal.song,
+                message: savedLocal.message
+              }
+            : {})
+        }
+      })
+    }).catch(() => {
+      // No bloquear la página si falla la sincronización en segundo plano
+    });
+  }
 });
 
 const sendWhatsApp = () => {
@@ -150,7 +229,17 @@ const sendWhatsApp = () => {
   }
   songError.value = '';
 
-  // Guardar confirmación y canción de karaoke en el JSON compartido sin bloquear el gesto de WhatsApp
+  writeLocalRsvp({
+    id: guestId.value,
+    name: cleanName,
+    passes: guestPasses.value,
+    status: attendanceStatus.value,
+    song: cleanSong,
+    message: cleanMessage,
+    savedAt: new Date().toISOString()
+  });
+
+  // Guardar confirmación y canción de karaoke en la base compartida sin bloquear el gesto de WhatsApp
   void fetch('/api/rsvp', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
