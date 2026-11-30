@@ -1,12 +1,12 @@
 <template>
   <div class="rsvp-wrapper">
     <!-- Trigger Button -->
-    <button class="rsvp-trigger-btn" @click="isOpen = true">
+    <button class="rsvp-trigger-btn" @click="isOpen = true; saveFeedback = ''; saveError = ''">
       <span class="btn-shimmer"></span>
       <span class="btn-icon" aria-hidden="true">
         <i class="fa-solid fa-envelope-open-text"></i>
       </span>
-      <span class="btn-text">Confirmar Asistencia</span>
+      <span class="btn-text">{{ hasConfirmedBefore ? 'Actualizar mi respuesta' : 'Confirmar Asistencia' }}</span>
     </button>
 
     <!-- Modal Backdrop -->
@@ -107,6 +107,25 @@
               <i class="fa-brands fa-whatsapp wa-icon" aria-hidden="true"></i>
               Confirmar por WhatsApp
             </button>
+
+            <button
+              type="button"
+              class="submit-save-btn"
+              :disabled="isSavingOnly"
+              @click="saveResponseOnly"
+            >
+              <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+              {{ isSavingOnly ? 'Guardando...' : 'Solo guardar / actualizar respuesta' }}
+            </button>
+
+            <p v-if="saveFeedback" class="save-feedback" role="status">
+              <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+              {{ saveFeedback }}
+            </p>
+            <p v-if="saveError" class="save-error" role="alert">
+              <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+              {{ saveError }}
+            </p>
           </form>
         </div>
       </div>
@@ -139,6 +158,10 @@ const attendanceStatus = ref<'si' | 'no'>('si');
 const karaokeSong = ref('');
 const songError = ref('');
 const customMessage = ref('');
+const isSavingOnly = ref(false);
+const saveFeedback = ref('');
+const saveError = ref('');
+const hasConfirmedBefore = ref(false);
 
 function getLocalRsvpStorageKey(id: string, name: string): string {
   const keyPart = id.trim() || name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -177,7 +200,7 @@ function writeLocalRsvp(record: StoredLocalRsvp) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   const info = getGuestFromUrl();
   if (info.id) guestId.value = info.id;
   if (info.name) {
@@ -188,36 +211,70 @@ onMounted(() => {
 
   const savedLocal = readLocalRsvp(info.id, info.name);
   if (savedLocal) {
+    hasConfirmedBefore.value = true;
     attendanceStatus.value = savedLocal.status;
     karaokeSong.value = savedLocal.song;
     customMessage.value = savedLocal.message;
   }
 
   if (info.id || (savedLocal && (info.name || savedLocal.name))) {
-    void fetch('/api/invitations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        syncFromLink: {
-          id: info.id || savedLocal?.id || undefined,
-          name: info.name || savedLocal?.name || '',
-          passes: info.passes ?? savedLocal?.passes ?? null,
-          ...(savedLocal
-            ? {
-                status: savedLocal.status,
-                song: savedLocal.song,
-                message: savedLocal.message
-              }
-            : {})
+    try {
+      const res = await fetch('/api/invitations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          syncFromLink: {
+            id: info.id || savedLocal?.id || undefined,
+            name: info.name || savedLocal?.name || '',
+            passes: info.passes ?? savedLocal?.passes ?? null,
+            ...(savedLocal
+              ? {
+                  status: savedLocal.status,
+                  song: savedLocal.song,
+                  message: savedLocal.message
+                }
+              : {})
+          }
+        })
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          invitation?: {
+            id?: string;
+            rsvpStatus?: 'pending' | 'si' | 'no';
+            karaokeSong?: string;
+            rsvpMessage?: string;
+          } | null;
+        };
+        const inv = data?.invitation;
+        if (inv) {
+          if (inv.id && !guestId.value) {
+            guestId.value = inv.id;
+          }
+          if (!savedLocal && (inv.rsvpStatus === 'si' || inv.rsvpStatus === 'no')) {
+            hasConfirmedBefore.value = true;
+            attendanceStatus.value = inv.rsvpStatus;
+            karaokeSong.value = inv.karaokeSong || '';
+            customMessage.value = inv.rsvpMessage || '';
+          }
         }
-      })
-    }).catch(() => {
+      }
+    } catch {
       // No bloquear la página si falla la sincronización en segundo plano
-    });
+    }
   }
 });
 
-const sendWhatsApp = () => {
+interface RsvpPayload {
+  id?: string;
+  name: string;
+  passes: number | null;
+  status: 'si' | 'no';
+  song: string;
+  message: string;
+}
+
+function validateAndBuildPayload(): RsvpPayload | null {
   const isGoing = attendanceStatus.value === 'si';
   const cleanName = guestName.value.trim();
   const cleanSong = isGoing ? karaokeSong.value.trim() : '';
@@ -225,9 +282,11 @@ const sendWhatsApp = () => {
 
   if (isGoing && !cleanSong) {
     songError.value = 'Por favor escribe la canción que quieres cantar en el karaoke.';
-    return;
+    return null;
   }
   songError.value = '';
+  saveError.value = '';
+  saveFeedback.value = '';
 
   writeLocalRsvp({
     id: guestId.value,
@@ -239,30 +298,81 @@ const sendWhatsApp = () => {
     savedAt: new Date().toISOString()
   });
 
+  return {
+    id: guestId.value || undefined,
+    name: cleanName,
+    passes: guestPasses.value,
+    status: attendanceStatus.value,
+    song: cleanSong,
+    message: cleanMessage
+  };
+}
+
+const saveResponseOnly = async () => {
+  const payload = validateAndBuildPayload();
+  if (!payload) return;
+
+  isSavingOnly.value = true;
+  try {
+    const res = await fetch('/api/rsvp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = (await res.json()) as {
+      error?: string;
+      invitation?: { id?: string };
+    };
+    if (!res.ok) {
+      saveError.value = data.error || 'No se pudo guardar tu respuesta. Intenta de nuevo.';
+      return;
+    }
+
+    if (data.invitation?.id) {
+      guestId.value = data.invitation.id;
+      writeLocalRsvp({
+        id: data.invitation.id,
+        name: payload.name,
+        passes: payload.passes,
+        status: payload.status,
+        song: payload.song,
+        message: payload.message,
+        savedAt: new Date().toISOString()
+      });
+    }
+    hasConfirmedBefore.value = true;
+    saveFeedback.value = '¡Listo! Tu respuesta y canción quedaron guardadas.';
+  } catch {
+    saveError.value = 'Error de conexión al guardar. Verifica tu internet e intenta de nuevo.';
+  } finally {
+    isSavingOnly.value = false;
+  }
+};
+
+const sendWhatsApp = () => {
+  const payload = validateAndBuildPayload();
+  if (!payload) return;
+
+  hasConfirmedBefore.value = true;
+
   // Guardar confirmación y canción de karaoke en la base compartida sin bloquear el gesto de WhatsApp
   void fetch('/api/rsvp', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     keepalive: true,
-    body: JSON.stringify({
-      id: guestId.value || undefined,
-      name: cleanName,
-      passes: guestPasses.value,
-      status: attendanceStatus.value,
-      song: cleanSong,
-      message: cleanMessage
-    })
+    body: JSON.stringify(payload)
   }).catch(() => {
     // No interrumpir el envío por WhatsApp si falla la red
   });
 
+  const isGoing = payload.status === 'si';
   let text = `🪩 *CONFIRMACIÓN · 17 DE NAYED*\n\n`;
 
-  if (cleanName) {
-    text += `👤 *Invitado:* ${cleanName}\n`;
+  if (payload.name) {
+    text += `👤 *Invitado:* ${payload.name}\n`;
   }
-  if (guestPasses.value) {
-    text += `🎟️ *Pases:* ${guestPasses.value} ${guestPasses.value === 1 ? 'persona' : 'personas'}\n`;
+  if (payload.passes) {
+    text += `🎟️ *Pases:* ${payload.passes} ${payload.passes === 1 ? 'persona' : 'personas'}\n`;
   }
 
   text += `✨ *Respuesta:* ${
@@ -271,12 +381,12 @@ const sendWhatsApp = () => {
       : '¡Hola Nayed! Lamentablemente no podré asistir esta vez 🥺'
   }\n`;
 
-  if (cleanSong) {
-    text += `🎤 *Canción Karaoke:* ${cleanSong}\n`;
+  if (payload.song) {
+    text += `🎤 *Canción Karaoke:* ${payload.song}\n`;
   }
 
-  if (cleanMessage) {
-    text += `💌 *Mensaje:* ${cleanMessage}\n`;
+  if (payload.message) {
+    text += `💌 *Mensaje:* ${payload.message}\n`;
   }
 
   text += `\n📅 *Evento:* Sábado 5 de Diciembre · 5:00 pm\n📍 *Lugar:* Mi casa (https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA)`;
@@ -609,6 +719,58 @@ const sendWhatsApp = () => {
 .wa-icon {
   font-size: 1.25rem;
   line-height: 1;
+}
+
+.submit-save-btn {
+  width: 100%;
+  padding: 12px 14px;
+  background: #fdf2f6;
+  color: #6d2f48;
+  border: 1px solid rgba(184, 93, 128, 0.38);
+  border-radius: 14px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+.submit-save-btn:hover:not(:disabled) {
+  background: #fbe4ee;
+  transform: translateY(-1px);
+}
+
+.submit-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.save-feedback,
+.save-error {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.save-feedback {
+  background: #ecfdf5;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.save-error {
+  background: #fff1f2;
+  color: #9f1239;
+  border: 1px solid #fecdd3;
 }
 
 @keyframes slideUp {
