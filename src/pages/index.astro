@@ -7,6 +7,7 @@ import Countdown from '../components/Countdown.vue';
 import RsvpModal from '../components/RsvpModal.vue';
 import AddToCalendar from '../components/AddToCalendar.vue';
 import ScrollIndicator from '../components/ScrollIndicator.vue';
+import FullscreenToggle from '../components/FullscreenToggle.vue';
 
 export const prerender = false;
 
@@ -45,6 +46,9 @@ const pageDescription = rawGuest
 >
   <!-- Rose & Silver Star Iris Entrance Animation -->
   <StarIntro client:load />
+
+  <!-- Fullscreen (F11-style) first-tap trigger & toggle button -->
+  <FullscreenToggle client:load />
 
   <!-- TikTok-style swipe-up scroll indicator -->
   <ScrollIndicator client:load />
