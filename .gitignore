@@ -1,6 +1,7 @@
 # Build output
 dist/
 .vercel/
+data/
 
 # Generated types and cache
 .astro/

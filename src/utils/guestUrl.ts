@@ -1,18 +1,21 @@
 export interface GuestInfo {
+  id: string;
   name: string;
   passes: number | null;
 }
 
 /**
  * Reads guest personalization parameters from the current browser URL.
- * Supports `?invitado=`, `?nombre=`, or `?para=`, plus optional `?pases=` or `?personas=`.
+ * Supports `?invitado=`, `?nombre=`, or `?para=`, plus optional `?pases=` / `?personas=` and `?id=`.
  */
 export function getGuestFromUrl(): GuestInfo {
   if (typeof window === 'undefined') {
-    return { name: '', passes: null };
+    return { id: '', name: '', passes: null };
   }
 
   const params = new URLSearchParams(window.location.search);
+  const id = (params.get('id') || '').trim().slice(0, 64);
+
   const rawName =
     params.get('invitado') ||
     params.get('nombre') ||
@@ -30,16 +33,17 @@ export function getGuestFromUrl(): GuestInfo {
     }
   }
 
-  return { name: cleanName, passes };
+  return { id, name: cleanName, passes };
 }
 
 /**
- * Builds a personalized invitation URL for a given guest name and optional pass count.
+ * Builds a personalized invitation URL for a given guest name, optional pass count, and optional record ID.
  */
 export function buildGuestInvitationUrl(
   origin: string,
   name: string,
-  passes?: number | null
+  passes?: number | null,
+  id?: string
 ): string {
   const url = new URL('/', origin);
   const cleanName = name.trim();
@@ -48,6 +52,9 @@ export function buildGuestInvitationUrl(
   }
   if (passes && passes >= 1) {
     url.searchParams.set('pases', String(passes));
+  }
+  if (id && id.trim()) {
+    url.searchParams.set('id', id.trim());
   }
   return url.toString();
 }
