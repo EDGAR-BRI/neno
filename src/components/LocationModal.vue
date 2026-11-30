@@ -1,18 +1,19 @@
 <template>
   <div>
-    <!-- Interactive Location Trigger (Styled as the Pin + "Mi casa" from the image) -->
+    <!-- Interactive Location Trigger matching Canva Pin + "Mi casa" -->
     <div 
       class="location-trigger" 
       role="button" 
       tabindex="0" 
       @click="isOpen = true"
       @keydown.enter="isOpen = true"
-      title="Toca para ver cómo llegar"
+      title="Toca para ver la ubicación"
     >
       <div class="pin-icon-wrap">
-        <svg class="location-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <svg class="location-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
           <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="12" cy="9" r="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="12" cy="9" r="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+          <ellipse cx="12" cy="21" rx="5.5" ry="1.6" stroke-linecap="round"/>
         </svg>
       </div>
       <span class="location-text">Mi casa</span>
@@ -20,37 +21,37 @@
 
     <!-- Location Modal Backdrop -->
     <Transition name="fade">
-        <div v-if="isOpen" class="loc-modal-backdrop" @click.self="isOpen = false">
-          <div class="loc-modal-card">
-            <button class="loc-close-btn" @click="isOpen = false" aria-label="Cerrar">✕</button>
+      <div v-if="isOpen" class="loc-modal-backdrop" @click.self="isOpen = false">
+        <div class="loc-modal-card">
+          <button class="loc-close-btn" @click="isOpen = false" aria-label="Cerrar">✕</button>
 
-            <div class="loc-icon-bubble">
-              <svg viewBox="0 0 24 24" class="bubble-pin" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="12" cy="9" r="3" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
+          <div class="loc-icon-bubble">
+            <svg viewBox="0 0 24 24" class="bubble-pin" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="12" cy="9" r="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
 
-            <h3 class="loc-title">Ubicación del Evento</h3>
-            <p class="loc-place-name">Mi casa</p>
-            <p class="loc-desc">
-              Toca para abrir la ubicación con la aplicación de mapas que prefieras:
-            </p>
+          <h3 class="loc-title">Ubicación del Compartir</h3>
+          <p class="loc-place-name">Mi casa</p>
+          <p class="loc-desc">
+            Sábado 5 de Diciembre · 5:00 pm. Toca abajo para abrir la ubicación:
+          </p>
 
-            <div class="map-actions">
-              <a 
-                :href="locationUrl" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                class="map-btn open-location"
-              >
-                <span class="btn-emoji">📍</span>
-                <span>Abrir Ubicación</span>
-              </a>
-            </div>
+          <div class="map-actions">
+            <a 
+              :href="locationUrl" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              class="map-btn open-location"
+            >
+              <span class="btn-emoji">📍</span>
+              <span>Abrir Ubicación</span>
+            </a>
           </div>
         </div>
-      </Transition>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -59,7 +60,7 @@ import { ref } from 'vue';
 
 const isOpen = ref(false);
 
-// Real event location
+// Preserved from main as requested
 const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
 </script>
 
@@ -68,9 +69,9 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 2.2cqw;
   cursor: pointer;
-  padding: 4px 12px;
+  padding: 1cqw 3.2cqw;
   border-radius: 99px;
   transition: all 0.25s ease;
   user-select: none;
@@ -78,8 +79,8 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
 }
 
 .location-trigger:hover {
-  background: rgba(255, 255, 255, 0.6);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 4px 14px rgba(158, 75, 108, 0.14);
   transform: translateY(-1px);
 }
 
@@ -90,16 +91,17 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
 }
 
 .location-pin {
-  width: 26px;
-  height: 26px;
-  color: #111111;
-  stroke: #111111;
+  width: 7.4cqw;
+  height: 7.4cqw;
+  color: #1f2122;
+  stroke: #1f2122;
 }
 
 .location-text {
   font-family: 'Playfair Display', 'Bodoni Moda', serif;
-  font-size: clamp(1.8rem, 8vw, 2.3rem);
-  color: #111111;
+  font-size: 7.5cqw;
+  font-weight: 500;
+  color: #1f2122;
   letter-spacing: 0.01em;
   line-height: 1;
 }
@@ -108,7 +110,7 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
 .loc-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(12, 15, 20, 0.82);
+  background: rgba(19, 12, 18, 0.82);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   display: flex;
@@ -124,6 +126,7 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
   max-width: 380px;
   background: #ffffff;
   border-radius: 24px;
+  border: 1px solid rgba(212, 127, 160, 0.35);
   padding: 28px 22px;
   text-align: center;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
@@ -134,13 +137,13 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
   position: absolute;
   top: 14px;
   right: 14px;
-  background: #f1f3f6;
+  background: #f9eef2;
   border: none;
   border-radius: 50%;
   width: 32px;
   height: 32px;
   font-size: 16px;
-  color: #555;
+  color: #7c3853;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -151,8 +154,8 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background: #fdfaf0;
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: #fdf2f6;
+  border: 1px solid rgba(212, 127, 160, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -162,22 +165,21 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
 .bubble-pin {
   width: 30px;
   height: 30px;
-  color: #aa820a;
+  color: #b85d80;
 }
 
 .loc-title {
-  font-family: 'Bodoni Moda', serif;
+  font-family: 'Playfair Display', serif;
   font-size: 1.4rem;
-  color: #1a1a1a;
+  color: #1f2122;
   margin-bottom: 4px;
 }
 
 .loc-place-name {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #aa820a;
-  margin-bottom: 12px;
+  font-family: 'Parisienne', 'Playfair Display', serif;
+  font-size: 1.75rem;
+  color: #9e4b6c;
+  margin-bottom: 10px;
 }
 
 .loc-desc {
@@ -203,27 +205,23 @@ const locationUrl = 'https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA';
   border-radius: 12px;
   font-family: 'Montserrat', sans-serif;
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
 .map-btn.open-location {
-  background: linear-gradient(135deg, #1f2229 0%, #0d0e12 100%);
-  color: #f7e28b;
-  border: 1px solid rgba(212, 175, 55, 0.7);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25), 0 0 10px rgba(212, 175, 55, 0.2);
-  font-weight: 700;
+  background: linear-gradient(135deg, #2a1b24 0%, #170f15 100%);
+  color: #f9d8e5;
+  border: 1px solid rgba(242, 167, 195, 0.65);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25), 0 0 12px rgba(212, 127, 160, 0.25);
   letter-spacing: 0.04em;
 }
 
 .map-btn.open-location:hover {
-  background: #111318;
-  border-color: #f7e28b;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 15px rgba(212, 175, 55, 0.4);
-}
-
-.map-btn:hover {
+  background: #1f131b;
+  border-color: #f5b8cd;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 18px rgba(212, 127, 160, 0.45);
   transform: translateY(-2px);
 }
 

@@ -34,11 +34,11 @@ import { ref } from 'vue';
 const showMenu = ref(false);
 
 const eventDetails = {
-  title: "Cumpleaños 🎂 - IT'S MY BIRTHDAY",
-  description: "¡Acompáñame a cantar mi cumpleaños! Sábado 03 de Octubre a las 5:30PM en Mi casa (Ubicación: https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA).",
+  title: "Cumpleaños #17 de Nayed 🪩🎀",
+  description: "¡Te invito a celebrar mi Birthday #17! Sábado 5 de Diciembre a las 5:00 pm — Compartir en Mi casa (https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA).",
   location: "Mi casa, https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA",
-  startDate: "20261003T173000",
-  endDate: "20261003T233000"
+  startDate: "20261205T170000",
+  endDate: "20261205T233000"
 };
 
 const googleCalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
@@ -51,7 +51,7 @@ const downloadIcs = () => {
   const icsContent = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Birthday Invitation//ES",
+    "PRODID:-//Nayed 17 Birthday Invitation//ES",
     "BEGIN:VEVENT",
     `SUMMARY:${eventDetails.title}`,
     `DESCRIPTION:${eventDetails.description}`,
@@ -67,7 +67,7 @@ const downloadIcs = () => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.setAttribute("download", "cumpleanos.ics");
+  link.setAttribute("download", "nayed-17-birthday.ics");
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -85,34 +85,34 @@ const downloadIcs = () => {
 .cal-btn {
   width: 100%;
   padding: 13px 18px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(212, 127, 160, 0.35);
   border-radius: 14px;
   font-family: 'Montserrat', sans-serif;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #222222;
+  color: #3a2b32;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   transition: all 0.2s ease;
 }
 
 .cal-btn:hover {
   background: #ffffff;
-  border-color: rgba(212, 175, 55, 0.6);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+  border-color: rgba(212, 127, 160, 0.75);
+  box-shadow: 0 6px 16px rgba(158, 75, 108, 0.14);
 }
 
 .cal-icon {
   width: 18px;
   height: 18px;
-  color: #aa820a;
+  color: #b85d80;
 }
 
 .chevron-icon {
@@ -133,8 +133,8 @@ const downloadIcs = () => {
   right: 0;
   background: #ffffff;
   border-radius: 14px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(212, 127, 160, 0.25);
   overflow: hidden;
   z-index: 50;
   display: flex;
@@ -149,7 +149,7 @@ const downloadIcs = () => {
   font-family: 'Montserrat', sans-serif;
   font-size: 0.85rem;
   font-weight: 500;
-  color: #333333;
+  color: #3a2b32;
   text-decoration: none;
   background: none;
   border: none;
@@ -160,12 +160,12 @@ const downloadIcs = () => {
 }
 
 .dropdown-item:hover {
-  background-color: #f7f8fa;
-  color: #aa820a;
+  background-color: #fdf2f6;
+  color: #9e4b6c;
 }
 
 .dropdown-item:not(:last-child) {
-  border-bottom: 1px solid #f0f0f2;
+  border-bottom: 1px solid #f7eaef;
 }
 
 .item-icon {

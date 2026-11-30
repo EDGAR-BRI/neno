@@ -4,63 +4,76 @@ import LocationModal from './LocationModal.vue';
 ---
 
 <div class="invitation-card-container">
-  <!-- Card Visual Frame matching the 9:16 aspect ratio -->
+  <!-- Card Visual Frame matching the Canva 736x1308 aspect ratio -->
   <div class="invitation-frame">
-    <!-- Clean background image with silver sequins, stars and disco balls -->
+    <!-- Clean text-free Canva background with pink glitter, disco balls, stars, and Nayed's photo -->
     <img 
-      src="/assets/background.jpg" 
-      alt="Fondo de fiesta con lentejuelas, estrellas brillantes y esferas de discoteca" 
+      src="/assets/nayed-bg.png" 
+      alt="Fondo de invitación de cumpleaños 17 de Nayed con brillos rosa y esferas disco" 
       class="bg-image"
+    />
+
+    <!-- Balloon 7 layered BEHIND Nayed's photo -->
+    <img
+      src="/assets/7-balloon.png"
+      alt="Globo metálico plateado número 7"
+      class="balloon-7"
+    />
+
+    <!-- Nayed's photo layered BETWEEN 7 (behind) and 1 (in front) -->
+    <img
+      src="/assets/nayed-photo.png"
+      alt="Fotografía de Nayed"
+      class="nayed-photo-layer"
+    />
+
+    <!-- Balloon 1 layered IN FRONT OF Nayed's photo -->
+    <img
+      src="/assets/1-balloon.png"
+      alt="Globo metálico plateado número 1"
+      class="balloon-1"
     />
 
     <!-- Interactive Twinkling Sparkles on Stars & Disco Balls -->
     <Sparkles client:load />
 
-    <!-- Content overlay positioned exactly over the torn-paper center -->
+    <!-- Typography & Interactive Overlay aligned to exact Canva coordinates -->
     <div class="card-content">
-      <!-- Header: IT'S MY BIRTHDAY -->
-      <header class="header-section">
-        <h1 class="birthday-title">
-          <span>IT'S MY</span>
-          <span>BIRTHDAY</span>
-        </h1>
-      </header>
+      <!-- 1. Nayed -->
+      <h1 class="celebrant-name">Nayed</h1>
 
-      <!-- Subtitle: Acompáñame a cantar mi cumpleaños.. -->
-      <section class="phrase-section">
-        <p class="invite-phrase">
-          <span>Acompáñame</span>
-          <span>a cantar mi</span>
-          <span>cumpleaños..</span>
-        </p>
-      </section>
+      <!-- 2. Te invito a celebrar mi -->
+      <p class="invite-lead">Te invito a celebrar mi</p>
 
-      <!-- Date & Time Box with Editorial Borders -->
-      <section class="datetime-section">
-        <div class="top-divider"></div>
-        
-        <div class="datetime-grid">
-          <div class="day-col">
-            <span class="day-text">Sábado</span>
-          </div>
+      <!-- 3. Birthday (Script) -->
+      <p class="birthday-script">Birthday</p>
 
-          <div class="date-col">
-            <span class="number-text">03</span>
-          </div>
+      <!-- (Middle area left clear for the 17 silver foil balloons + Nayed's photo) -->
 
-          <div class="time-col">
-            <span class="time-text">5 :30PM</span>
-          </div>
+      <!-- 4. Date & Time Row: Sábado | 5 | 5:00 pm -->
+      <section class="datetime-section" aria-label="Fecha y hora del evento">
+        <div class="day-block">
+          <span class="day-text">Sábado</span>
+          <span class="underline-rule"></span>
         </div>
 
-        <div class="bottom-divider-wrapper">
-          <div class="bottom-line-left"></div>
-          <span class="month-text">Octubre</span>
-          <div class="bottom-line-right"></div>
+        <div class="number-block">
+          <span class="number-text">5</span>
+        </div>
+
+        <div class="time-block">
+          <span class="time-text">5:00 pm</span>
+          <span class="underline-rule"></span>
         </div>
       </section>
 
-      <!-- Location Section: Pin + Mi casa (Clickable with directions modal) -->
+      <!-- 5. Diciembre -->
+      <p class="month-text">Diciembre</p>
+
+      <!-- 6. Compartir (Script) -->
+      <p class="compartir-script">Compartir</p>
+
+      <!-- 7. Location Pin + Mi casa (Clickable modal) -->
       <section class="location-section">
         <LocationModal client:load />
       </section>
@@ -81,11 +94,10 @@ import LocationModal from './LocationModal.vue';
 .invitation-frame {
   position: relative;
   width: 100%;
-  /* Preserve original reference ratio: 576 x 1024 (~9:16) */
-  aspect-ratio: 576 / 1024;
+  aspect-ratio: 736 / 1308;
+  container-type: inline-size;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  background-color: #ececec;
 }
 
 .bg-image {
@@ -97,152 +109,198 @@ import LocationModal from './LocationModal.vue';
   z-index: 1;
 }
 
-/* Text & Content Layer */
+.balloon-7,
+.balloon-1 {
+  position: absolute;
+  top: 22.4%;
+  left: 25.82%;
+  width: 54.08%;
+  height: auto;
+  pointer-events: none;
+}
+
+.balloon-7 {
+  z-index: 2;
+}
+
+.nayed-photo-layer {
+  position: absolute;
+  top: 39.45%;
+  left: 22.69%;
+  width: 57.20%;
+  height: auto;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.balloon-1 {
+  z-index: 4;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.16));
+}
+
+/* Text & Content Layer positioned precisely using Canva percentages */
 .card-content {
   position: absolute;
   inset: 0;
   z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  /* Percentages fine-tuned to match exact coordinates in the photo */
-  padding-top: 27.5%;
-  padding-left: 10%;
-  padding-right: 10%;
+  pointer-events: none;
+}
+
+.celebrant-name {
+  position: absolute;
+  top: 3.2%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72%;
   text-align: center;
-}
-
-/* 1. IT'S MY BIRTHDAY */
-.header-section {
-  width: 100%;
-  margin-bottom: 5.5%;
-}
-
-.birthday-title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   font-family: 'Playfair Display', serif;
-  font-size: clamp(1.9rem, 8.5vw, 2.6rem);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1.14;
-  color: #111111;
-  text-transform: uppercase;
+  font-size: 16.5cqw;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #5f6060;
 }
 
-/* 2. Acompáñame a cantar mi cumpleaños.. */
-.phrase-section {
-  width: 100%;
-  margin-bottom: 5.8%;
-}
-
-.invite-phrase {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.invite-lead {
+  position: absolute;
+  top: 14.9%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80%;
+  text-align: center;
   font-family: 'Playfair Display', serif;
-  font-size: clamp(1.35rem, 6.2vw, 1.85rem);
+  font-size: 3.8cqw;
+  font-weight: 500;
+  line-height: 1.1;
+  color: #1f2122;
+}
+
+.birthday-script {
+  position: absolute;
+  top: 17.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70%;
+  text-align: center;
+  font-family: 'Parisienne', 'Alex Brush', cursive;
+  font-size: 8.4cqw;
   font-weight: 400;
-  line-height: 1.26;
-  color: #111111;
-  letter-spacing: 0.01em;
+  line-height: 1.2;
+  color: #4f5050;
+  -webkit-text-stroke: 0.3px #4f5050;
 }
 
-/* 3. Date & Time Section */
+/* Date & Time Row */
 .datetime-section {
-  width: 82%;
-  max-width: 290px;
-  margin-bottom: 5.5%;
-  position: relative;
+  position: absolute;
+  top: 54.1%;
+  left: 10.5%;
+  right: 10.5%;
+  height: 9.5%;
 }
 
-.top-divider {
-  width: 100%;
-  height: 1px;
-  background-color: #2b2b2b;
-  margin-bottom: 4px;
-}
-
-.datetime-grid {
+.day-block {
+  position: absolute;
+  top: 26%;
+  left: 0;
+  width: 33%;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 2px;
-}
-
-.day-col {
-  flex: 1;
-  text-align: center;
+  gap: 5px;
 }
 
 .day-text {
   font-family: 'Playfair Display', serif;
-  font-size: clamp(1.15rem, 5vw, 1.45rem);
-  font-weight: 400;
-  color: #111111;
+  font-size: 7.1cqw;
+  font-weight: 500;
+  line-height: 1;
+  color: #5f6060;
 }
 
-.date-col {
-  flex: 0 0 auto;
-  padding: 0 10px;
-  line-height: 1;
+.number-block {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
 }
 
 .number-text {
   font-family: 'Playfair Display', serif;
-  font-size: clamp(2.5rem, 11vw, 3.5rem);
-  font-weight: 700;
-  color: #0b0c0e;
-  display: block;
+  font-size: 13.8cqw;
+  font-weight: 800;
   line-height: 0.95;
+  color: #5f6060;
   letter-spacing: -0.02em;
 }
 
-.time-col {
-  flex: 1;
-  text-align: center;
+.time-block {
+  position: absolute;
+  top: 26%;
+  right: 0;
+  width: 33%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
 }
 
 .time-text {
   font-family: 'Playfair Display', serif;
-  font-size: clamp(1.15rem, 5vw, 1.45rem);
-  font-weight: 400;
-  color: #111111;
+  font-size: 6.7cqw;
+  font-weight: 500;
+  line-height: 1.08;
+  color: #5f6060;
   white-space: nowrap;
 }
 
-/* Bottom line broken by "Octubre" */
-.bottom-divider-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.underline-rule {
+  display: block;
   width: 100%;
-  margin-top: 2px;
-}
-
-.bottom-line-left,
-.bottom-line-right {
-  flex: 1;
-  height: 1px;
-  background-color: #333333;
+  height: 1.5px;
+  background-color: #5f6060;
+  border-radius: 1px;
 }
 
 .month-text {
+  position: absolute;
+  top: 64.3%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  text-align: center;
   font-family: 'Playfair Display', serif;
-  font-size: clamp(0.95rem, 4.3vw, 1.25rem);
-  font-weight: 400;
-  color: #121316;
-  padding: 0 10px;
+  font-size: 5.7cqw;
+  font-weight: 500;
   line-height: 1;
+  color: #1f2122;
 }
 
-/* 4. Location Section */
+.compartir-script {
+  position: absolute;
+  top: 66.8%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 75%;
+  text-align: center;
+  font-family: 'Parisienne', 'Alex Brush', cursive;
+  font-size: 8.6cqw;
+  font-weight: 400;
+  line-height: 1.25;
+  color: #4f5050;
+  -webkit-text-stroke: 0.3px #4f5050;
+}
+
 .location-section {
-  width: 100%;
+  position: absolute;
+  top: 71.7%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 76%;
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-top: 1%;
+  pointer-events: auto;
 }
 </style>

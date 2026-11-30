@@ -2,11 +2,13 @@
 interface Props {
   title?: string;
   description?: string;
+  ogImage?: string;
 }
 
 const { 
-  title = "IT'S MY BIRTHDAY | Sábado 03 de Octubre", 
-  description = "Acompáñame a cantar mi cumpleaños. Sábado 03 de Octubre a las 5:30PM en Mi casa." 
+  title = "Nayed 17 · Te invito a celebrar mi Birthday | Sábado 5 de Diciembre", 
+  description = "Te invito a celebrar mis 17 años. Sábado 5 de Diciembre a las 5:00 pm — Compartir en Mi casa.",
+  ogImage = "/assets/og-nayed.jpg"
 } = Astro.props;
 ---
 
@@ -17,7 +19,7 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#101217" />
+    <meta name="theme-color" content="#151015" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
@@ -25,7 +27,7 @@ const {
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content="/assets/background.jpg" />
+    <meta property="og:image" content={ogImage} />
 
     <title>{title}</title>
   </head>

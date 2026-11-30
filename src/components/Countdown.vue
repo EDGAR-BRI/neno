@@ -1,12 +1,16 @@
 <template>
   <div class="countdown-card">
     <div class="countdown-header">
-      <span class="sparkle-icon">✨</span>
-      <span class="countdown-title">FALTAN PARA LA FIESTA</span>
-      <span class="sparkle-icon">✨</span>
+      <span class="sparkle-icon">🪩</span>
+      <span class="countdown-title">FALTAN PARA LOS 17 DE NAYED</span>
+      <span class="sparkle-icon">🪩</span>
     </div>
 
-    <div class="countdown-grid">
+    <div v-if="isPartyDay" class="party-day-banner">
+      ✨ ¡Hoy celebramos los 17 de Nayed! 🎉
+    </div>
+
+    <div v-else class="countdown-grid">
       <div class="time-block">
         <div class="time-val">{{ formatNumber(timeLeft.days) }}</div>
         <div class="time-label">Días</div>
@@ -41,31 +45,23 @@ interface TimeLeft {
 }
 
 const timeLeft = ref<TimeLeft>({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+const isPartyDay = ref(false);
 let timerInterval: number | undefined;
 
-// Determine target date: Next upcoming October 3rd at 17:30 (5:30 PM)
-const getTargetDate = (): Date => {
-  const now = new Date();
-  let targetYear = now.getFullYear();
-  let target = new Date(targetYear, 9, 3, 17, 30, 0); // October is month index 9
-  
-  // If target already passed this year, set to next year
-  if (target.getTime() < now.getTime()) {
-    target = new Date(targetYear + 1, 9, 3, 17, 30, 0);
-  }
-  return target;
-};
+// Target date: Saturday December 5, 2026 at 17:00 (5:00 PM)
+const TARGET_DATE = new Date(2026, 11, 5, 17, 0, 0); // Month 11 = December
 
 const updateCountdown = () => {
-  const target = getTargetDate();
   const now = new Date();
-  const difference = target.getTime() - now.getTime();
+  const difference = TARGET_DATE.getTime() - now.getTime();
 
   if (difference <= 0) {
+    isPartyDay.value = true;
     timeLeft.value = { days: 0, hours: 0, minutes: 0, seconds: 0 };
     return;
   }
 
+  isPartyDay.value = false;
   const days = Math.floor(difference / (1000 * 60 * 60 * 24));
   const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
   const minutes = Math.floor((difference / 1000 / 60) % 60);
@@ -91,15 +87,14 @@ onUnmounted(() => {
 <style scoped>
 .countdown-card {
   width: 100%;
-  padding: 16px 20px;
-  background: rgba(255, 255, 255, 0.88);
+  padding: 16px 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(253, 242, 246, 0.94) 100%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-radius: 20px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), inset 0 1px 2px rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(212, 127, 160, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(255, 255, 255, 0.95);
   text-align: center;
-  transition: transform 0.3s ease;
 }
 
 .countdown-header {
@@ -116,11 +111,18 @@ onUnmounted(() => {
 
 .countdown-title {
   font-family: 'Montserrat', sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.18em;
-  color: #555555;
+  letter-spacing: 0.16em;
+  color: #8c4764;
   text-transform: uppercase;
+}
+
+.party-day-banner {
+  font-family: 'Parisienne', 'Playfair Display', serif;
+  font-size: 1.55rem;
+  color: #9e4b6c;
+  padding: 8px 4px;
 }
 
 .countdown-grid {
@@ -135,18 +137,18 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 8px 4px;
-  background: linear-gradient(180deg, #ffffff 0%, #f7f7f9 100%);
+  padding: 9px 4px;
+  background: linear-gradient(180deg, #ffffff 0%, #f9eef2 100%);
   border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(212, 127, 160, 0.24);
+  box-shadow: 0 2px 8px rgba(158, 75, 108, 0.08);
 }
 
 .time-val {
-  font-family: 'Bodoni Moda', 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Bodoni Moda', serif;
   font-size: 1.6rem;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #3f383c;
   line-height: 1.1;
   font-feature-settings: "tnum";
   font-variant-numeric: tabular-nums;
@@ -154,19 +156,19 @@ onUnmounted(() => {
 
 .time-label {
   font-family: 'Montserrat', sans-serif;
-  font-size: 0.65rem;
-  font-weight: 500;
-  color: #777777;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #9e4b6c;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   margin-top: 3px;
 }
 
 .time-separator {
-  font-family: 'Bodoni Moda', serif;
+  font-family: 'Playfair Display', serif;
   font-size: 1.4rem;
   font-weight: 600;
-  color: #888888;
+  color: #c87b99;
   padding-bottom: 12px;
 }
 </style>

@@ -1,24 +1,32 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import StarIntro from '../components/StarIntro.vue';
+import GuestBanner from '../components/GuestBanner.vue';
 import InvitationCard from '../components/InvitationCard.astro';
 import Countdown from '../components/Countdown.vue';
 import RsvpModal from '../components/RsvpModal.vue';
 import AddToCalendar from '../components/AddToCalendar.vue';
-import StarIntro from '../components/StarIntro.vue';
+import ScrollIndicator from '../components/ScrollIndicator.vue';
 ---
 
 <Layout>
-  <!-- Theater-style Star Iris Zoom Entrance Animation -->
+  <!-- Rose & Silver Star Iris Entrance Animation -->
   <StarIntro client:load />
 
-  <!-- Main Card with exact visual layout from the photo -->
+  <!-- TikTok-style swipe-up scroll indicator -->
+  <ScrollIndicator client:load />
+
+  <!-- Personalized Guest Banner (shown automatically when ?invitado=Nombre is present) -->
+  <GuestBanner client:load />
+
+  <!-- Main Invitation Card matching Nayed's Canva design -->
   <section class="card-presentation-area">
     <InvitationCard />
   </section>
 
   <!-- Interactive Section: Countdown, RSVP, Calendar, Notes -->
-  <section class="interactive-panel">
-    <!-- Real-time Countdown -->
+  <section id="interactive-panel" class="interactive-panel">
+    <!-- Real-time Countdown to Dec 5, 2026 5:00 pm -->
     <div class="panel-item">
       <Countdown client:load />
     </div>
@@ -38,16 +46,16 @@ import StarIntro from '../components/StarIntro.vue';
       <div class="info-card">
         <span class="info-icon">🪩</span>
         <div class="info-content">
-          <h4>Dress Code</h4>
-          <p>Glam, brillos y ganas de bailar toda la noche.</p>
+          <h4>¡A celebrar mis 17!</h4>
+          <p>Ven con tu mejor vibra y ganas de pasar una tarde súper especial.</p>
         </div>
       </div>
 
       <div class="info-card">
-        <span class="info-icon">🎂</span>
+        <span class="info-icon">🎀</span>
         <div class="info-content">
-          <h4>Música & Brindis</h4>
-          <p>Bebidas, snacks y el infaltable pastel de cumpleaños.</p>
+          <h4>Compartir & Fotos</h4>
+          <p>Música, snacks, pastel de cumpleaños y muchos recuerdos juntos.</p>
         </div>
       </div>
     </div>
@@ -55,10 +63,10 @@ import StarIntro from '../components/StarIntro.vue';
     <!-- Friendly Footer Message -->
     <footer class="invitation-footer">
       <p class="footer-quote">
-        "Tu presencia es el mejor regalo para hacer esta noche inolvidable."
+        "Tu presencia hará de mis 17 un recuerdo inolvidable."
       </p>
       <div class="footer-signature">
-        <span>🥂 ¡Te espero! 🥂</span>
+        <span>🎀 ¡Te espero! — Nayed 🪩</span>
       </div>
       <div class="replay-intro-wrap">
         <button 
@@ -74,22 +82,20 @@ import StarIntro from '../components/StarIntro.vue';
 </Layout>
 
 <style>
-/* Card Presentation Area */
 .card-presentation-area {
   width: 100%;
   position: relative;
-  background-color: #0b0d11;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  background-color: #ececec;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
-/* Interactive Panel below the card */
 .interactive-panel {
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: 24px 18px 36px;
-  background: linear-gradient(180deg, #101217 0%, #161820 100%);
-  border-top: 1px solid rgba(212, 175, 55, 0.2);
+  background: linear-gradient(180deg, #1d141b 0%, #140e13 100%);
+  border-top: 1px solid rgba(242, 167, 195, 0.3);
 }
 
 .panel-item {
@@ -100,7 +106,6 @@ import StarIntro from '../components/StarIntro.vue';
   margin-top: 4px;
 }
 
-/* Info Cards */
 .party-info-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -112,8 +117,8 @@ import StarIntro from '../components/StarIntro.vue';
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 240, 246, 0.06);
+  border: 1px solid rgba(242, 167, 195, 0.2);
   padding: 14px 16px;
   border-radius: 16px;
   backdrop-filter: blur(6px);
@@ -121,7 +126,7 @@ import StarIntro from '../components/StarIntro.vue';
 }
 
 .info-card:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 240, 246, 0.1);
   transform: translateY(-1px);
 }
 
@@ -131,9 +136,9 @@ import StarIntro from '../components/StarIntro.vue';
 }
 
 .info-content h4 {
-  font-family: 'Bodoni Moda', serif;
+  font-family: 'Playfair Display', serif;
   font-size: 1rem;
-  color: #f7e28b;
+  color: #f5b8cd;
   margin-bottom: 2px;
   font-weight: 600;
 }
@@ -141,33 +146,32 @@ import StarIntro from '../components/StarIntro.vue';
 .info-content p {
   font-family: 'Montserrat', sans-serif;
   font-size: 0.8rem;
-  color: #b0b4bd;
-  line-height: 1.35;
+  color: #d6c5ce;
+  line-height: 1.38;
 }
 
-/* Footer */
 .invitation-footer {
   margin-top: 14px;
   text-align: center;
   padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(242, 167, 195, 0.15);
 }
 
 .footer-quote {
   font-family: 'Playfair Display', serif;
   font-style: italic;
   font-size: 0.95rem;
-  color: #e2e8f0;
+  color: #f3e8ee;
   line-height: 1.5;
   margin-bottom: 12px;
 }
 
 .footer-signature {
   font-family: 'Montserrat', sans-serif;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #f7e28b;
+  letter-spacing: 0.11em;
+  color: #f5b8cd;
   text-transform: uppercase;
 }
 
@@ -178,11 +182,11 @@ import StarIntro from '../components/StarIntro.vue';
 }
 
 .replay-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 240, 246, 0.06);
+  border: 1px solid rgba(242, 167, 195, 0.28);
   border-radius: 99px;
   padding: 8px 16px;
-  color: #c0c6d6;
+  color: #e6ced8;
   font-family: 'Montserrat', sans-serif;
   font-size: 0.75rem;
   font-weight: 600;
@@ -193,9 +197,9 @@ import StarIntro from '../components/StarIntro.vue';
 }
 
 .replay-btn:hover {
-  background: rgba(212, 175, 55, 0.15);
-  border-color: #f7e28b;
-  color: #f7e28b;
+  background: rgba(212, 127, 160, 0.2);
+  border-color: #f5b8cd;
+  color: #fff0f6;
   transform: translateY(-1px);
 }
 </style>

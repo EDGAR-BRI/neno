@@ -31,41 +31,43 @@ interface Sparkle {
   delay: string;
   duration: string;
   scale: number;
-  color: 'gold' | 'silver' | 'white';
+  color: 'rose' | 'silver' | 'white';
 }
 
 const sparkles = ref<Sparkle[]>([]);
 
 onMounted(() => {
-  // Sparkle positions tailored to highlight the stars and disco balls in the background
+  // Coordinates aligned with pink glitter stars, 4-point sparkles, and disco balls in nayed-bg.png
   sparkles.value = [
-    // Top Gold Star
-    { id: 1, top: '8%', left: '44%', delay: '0s', duration: '2.5s', scale: 0.9, color: 'gold' },
-    { id: 2, top: '12%', left: '38%', delay: '0.8s', duration: '3s', scale: 0.7, color: 'gold' },
-    
-    // Top Right Silver Star
-    { id: 3, top: '7%', left: '80%', delay: '0.4s', duration: '2.2s', scale: 0.8, color: 'silver' },
-    { id: 4, top: '11%', left: '86%', delay: '1.2s', duration: '2.8s', scale: 0.6, color: 'white' },
-    
-    // Left Silver Sequin & Star Area
-    { id: 5, top: '35%', left: '8%', delay: '0.2s', duration: '2.4s', scale: 1.0, color: 'silver' },
-    { id: 6, top: '42%', left: '14%', delay: '1.5s', duration: '3.1s', scale: 0.7, color: 'white' },
-    
-    // Right Disco Ball
-    { id: 7, top: '28%', left: '94%', delay: '0.6s', duration: '2.1s', scale: 0.8, color: 'white' },
-    { id: 8, top: '32%', left: '91%', delay: '1.8s', duration: '2.6s', scale: 0.6, color: 'silver' },
-    
-    // Bottom Right Disco Balls & Stars
-    { id: 9, top: '75%', left: '88%', delay: '0.3s', duration: '2.7s', scale: 1.0, color: 'silver' },
-    { id: 10, top: '82%', left: '85%', delay: '1.1s', duration: '2.3s', scale: 0.8, color: 'white' },
-    { id: 11, top: '91%', left: '90%', delay: '0.7s', duration: '3.2s', scale: 0.9, color: 'gold' },
-    
-    // Bottom Left Sequin & Gold Star
-    { id: 12, top: '72%', left: '9%', delay: '0.5s', duration: '2.6s', scale: 0.9, color: 'gold' },
-    { id: 13, top: '88%', left: '16%', delay: '1.4s', duration: '2.9s', scale: 0.7, color: 'silver' },
-    
-    // Bottom Silver Star
-    { id: 14, top: '90%', left: '55%', delay: '0.9s', duration: '2.4s', scale: 0.9, color: 'silver' }
+    // Top-left glitter & 4-point sparkles
+    { id: 1, top: '4%', left: '5%', delay: '0.1s', duration: '2.4s', scale: 0.75, color: 'white' },
+    { id: 2, top: '7%', left: '16%', delay: '0.7s', duration: '2.9s', scale: 1.0, color: 'rose' },
+    { id: 3, top: '13%', left: '9%', delay: '1.3s', duration: '2.5s', scale: 0.7, color: 'silver' },
+
+    // Top-center small pink star
+    { id: 4, top: '7%', left: '50%', delay: '0.4s', duration: '2.6s', scale: 0.8, color: 'rose' },
+
+    // Top-right pink disco ball
+    { id: 5, top: '6%', left: '80%', delay: '0.2s', duration: '2.2s', scale: 0.85, color: 'white' },
+    { id: 6, top: '12%', left: '90%', delay: '1.1s', duration: '2.7s', scale: 0.9, color: 'rose' },
+
+    // Right edge medium disco ball
+    { id: 7, top: '30%', left: '91%', delay: '0.5s', duration: '2.3s', scale: 0.85, color: 'white' },
+    { id: 8, top: '36%', left: '94%', delay: '1.6s', duration: '2.8s', scale: 0.65, color: 'rose' },
+
+    // Middle left & right glitter stars
+    { id: 9, top: '46%', left: '10%', delay: '0.3s', duration: '2.5s', scale: 0.9, color: 'rose' },
+    { id: 10, top: '47%', left: '89%', delay: '1.0s', duration: '2.4s', scale: 0.85, color: 'silver' },
+
+    // Bottom-left disco ball with bow
+    { id: 11, top: '77%', left: '13%', delay: '0.6s', duration: '2.6s', scale: 0.95, color: 'white' },
+    { id: 12, top: '88%', left: '22%', delay: '1.4s', duration: '2.2s', scale: 1.05, color: 'white' },
+
+    // Bottom-right stars & glitter cluster
+    { id: 13, top: '69%', left: '88%', delay: '0.8s', duration: '2.7s', scale: 0.8, color: 'rose' },
+    { id: 14, top: '84%', left: '51%', delay: '0.2s', duration: '2.9s', scale: 0.8, color: 'rose' },
+    { id: 15, top: '90%', left: '67%', delay: '1.2s', duration: '2.5s', scale: 0.9, color: 'silver' },
+    { id: 16, top: '81%', left: '90%', delay: '0.9s', duration: '3.0s', scale: 0.95, color: 'white' }
   ];
 });
 </script>
@@ -86,17 +88,17 @@ onMounted(() => {
 }
 
 .sparkle-svg {
-  width: 22px;
-  height: 22px;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.8));
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85));
 }
 
-.sparkle-svg.gold path {
-  fill: #ffd966;
+.sparkle-svg.rose path {
+  fill: #f7b6cf;
 }
 
 .sparkle-svg.silver path {
-  fill: #e8f0fe;
+  fill: #e8eef7;
 }
 
 .sparkle-svg.white path {
@@ -106,11 +108,11 @@ onMounted(() => {
 @keyframes sparkleTwinkle {
   0%, 100% {
     opacity: 0.15;
-    transform: scale(0.6) rotate(0deg);
+    transform: scale(0.55) rotate(0deg);
   }
   50% {
     opacity: 1;
-    transform: scale(1.25) rotate(45deg);
+    transform: scale(1.2) rotate(45deg);
     filter: drop-shadow(0 0 10px rgba(255, 255, 255, 1));
   }
 }
