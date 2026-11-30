@@ -58,7 +58,7 @@
                   type="button"
                   class="status-btn"
                   :class="{ active: attendanceStatus === 'no' }"
-                  @click="attendanceStatus = 'no'"
+                  @click="attendanceStatus = 'no'; songError = ''"
                 >
                   <i class="fa-regular fa-face-sad-tear" aria-hidden="true"></i>
                   No podré ir
@@ -77,14 +77,19 @@
                 </div>
               </div>
               <div class="form-group">
-                <label for="rsvp-song">Canción para el Karaoke</label>
+                <label for="rsvp-song">
+                  Canción para el Karaoke <span class="required-mark" aria-hidden="true">*</span>
+                </label>
                 <input
                   id="rsvp-song"
                   v-model="karaokeSong"
                   type="text"
                   maxlength="120"
+                  :required="attendanceStatus === 'si'"
                   placeholder="Ej. Karol G - Provenza / Shakira - Antología"
+                  @input="songError = ''"
                 />
+                <p v-if="songError" class="field-error" role="alert">{{ songError }}</p>
               </div>
             </div>
 
@@ -120,6 +125,7 @@ const hasUrlGuestName = ref(false);
 const guestPasses = ref<number | null>(null);
 const attendanceStatus = ref<'si' | 'no'>('si');
 const karaokeSong = ref('');
+const songError = ref('');
 const customMessage = ref('');
 
 onMounted(() => {
@@ -137,6 +143,12 @@ const sendWhatsApp = () => {
   const cleanName = guestName.value.trim();
   const cleanSong = isGoing ? karaokeSong.value.trim() : '';
   const cleanMessage = customMessage.value.trim();
+
+  if (isGoing && !cleanSong) {
+    songError.value = 'Por favor escribe la canción que quieres cantar en el karaoke.';
+    return;
+  }
+  songError.value = '';
 
   // Guardar confirmación y canción de karaoke en el JSON compartido sin bloquear el gesto de WhatsApp
   void fetch('/api/rsvp', {
@@ -465,6 +477,19 @@ const sendWhatsApp = () => {
   font-size: 0.74rem;
   color: #6b535e;
   line-height: 1.35;
+}
+
+.required-mark {
+  color: #c0395b;
+  font-weight: 700;
+}
+
+.field-error {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #c0395b;
+  margin-top: 2px;
 }
 
 .submit-whatsapp-btn {

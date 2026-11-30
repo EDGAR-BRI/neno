@@ -38,6 +38,10 @@ export const POST: APIRoute = async ({ request }) => {
     const cleanName = typeof body.name === 'string' ? body.name.trim().slice(0, 60) : '';
     const cleanSong =
       body.status === 'si' && typeof body.song === 'string' ? body.song.trim().slice(0, 120) : '';
+
+    if (body.status === 'si' && !cleanSong) {
+      return jsonResponse({ error: 'La canción para el karaoke es obligatoria' }, 400);
+    }
     const cleanMessage =
       typeof body.message === 'string' ? body.message.trim().slice(0, 300) : '';
     const cleanPasses =
