@@ -539,9 +539,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { buildGuestInvitationUrl } from '../utils/guestUrl';
 import type { InvitationRecord, RsvpStatus } from '../lib/store';
+
+const BACKUP_STORAGE_KEY = 'nayed17_guests_backup_v1';
 
 const origin = ref('https://tu-invitacion.com');
 const activeTab = ref<'guests' | 'karaoke'>('guests');
@@ -575,6 +577,25 @@ const filterTabs: Array<{ label: string; value: 'all' | 'si' | 'pending' | 'no' 
   { label: 'No asisten', value: 'no' }
 ];
 
+const readBackup = (): InvitationRecord[] => {
+  try {
+    const raw = localStorage.getItem(BACKUP_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeBackup = (records: InvitationRecord[]) => {
+  try {
+    localStorage.setItem(BACKUP_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
 const fetchInvitations = async () => {
   isLoading.value = true;
   storageError.value = '';
@@ -586,14 +607,49 @@ const fetchInvitations = async () => {
       return;
     }
     if (Array.isArray(data.invitations)) {
+      if (data.invitations.length === 0) {
+        const backup = readBackup();
+        if (backup.length > 0) {
+          const restoreRes = await fetch('/api/invitations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ restore: backup })
+          });
+          if (restoreRes.ok) {
+            const restoreData = await restoreRes.json();
+            if (Array.isArray(restoreData.invitations)) {
+              guestList.value = restoreData.invitations;
+              return;
+            }
+          }
+          guestList.value = backup;
+          return;
+        }
+      }
       guestList.value = data.invitations;
+      writeBackup(data.invitations);
     }
   } catch {
-    storageError.value = 'Error de conexión al consultar /api/invitations.';
+    const backup = readBackup();
+    if (backup.length > 0) {
+      guestList.value = backup;
+    } else {
+      storageError.value = 'Error de conexión al consultar /api/invitations.';
+    }
   } finally {
     isLoading.value = false;
   }
 };
+
+watch(
+  guestList,
+  (val) => {
+    if (val.length > 0) {
+      writeBackup(val);
+    }
+  },
+  { deep: true }
+);
 
 onMounted(() => {
   origin.value = window.location.origin;
@@ -840,11 +896,19 @@ const removeGuest = async (id: string) => {
     body: JSON.stringify({ id })
   });
   const data = await res.json();
-  if (res.ok) guestList.value = data.invitations;
+  if (res.ok) {
+    guestList.value = data.invitations;
+    writeBackup(data.invitations);
+  }
 };
 
 const clearAllGuests = async () => {
   storageError.value = '';
+  try {
+    localStorage.removeItem(BACKUP_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
   const res = await fetch('/api/invitations', {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },

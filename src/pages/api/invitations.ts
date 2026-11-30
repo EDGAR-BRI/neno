@@ -3,6 +3,7 @@ import {
   createRecordId,
   getStorageMode,
   readInvitations,
+  sanitizeRecords,
   writeInvitations,
   type InvitationRecord
 } from '../../lib/store';
@@ -21,16 +22,6 @@ function jsonResponse(data: unknown, status = 200): Response {
 
 function handleError(err: unknown): Response {
   const message = err instanceof Error ? err.message : 'Unexpected error';
-  if (message === 'STORAGE_NOT_CONFIGURED') {
-    return jsonResponse(
-      {
-        error: 'STORAGE_NOT_CONFIGURED',
-        message:
-          'Falta configurar UPSTASH_REDIS_REST_URL y UPSTASH_REDIS_REST_TOKEN en Vercel para guardar en producción.'
-      },
-      503
-    );
-  }
   return jsonResponse({ error: message }, 500);
 }
 
@@ -58,7 +49,22 @@ export const POST: APIRoute = async ({ request }) => {
       karaokeSong?: string;
       rsvpStatus?: 'pending' | 'si' | 'no';
       batch?: Array<{ name?: string; passes?: number | null }>;
+      restore?: unknown[];
     };
+
+    if (Array.isArray(body.restore)) {
+      const restored = sanitizeRecords(body.restore);
+      const existing = await readInvitations();
+      const merged = existing.length > 0 ? existing : restored;
+      if (existing.length === 0 && restored.length > 0) {
+        await writeInvitations(merged);
+      }
+      return jsonResponse({
+        created: merged,
+        invitations: merged,
+        storage: getStorageMode()
+      });
+    }
 
     const existing = await readInvitations();
     const now = new Date().toISOString();

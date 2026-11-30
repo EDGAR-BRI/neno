@@ -16,7 +16,8 @@ export interface InvitationRecord {
 }
 
 const REDIS_KEY = 'nayed17:invitations';
-const DATA_FILE = path.join(process.cwd(), 'data', 'invitations.json');
+const LOCAL_DATA_FILE = path.join(process.cwd(), 'data', 'invitations.json');
+const VERCEL_TMP_FILE = '/tmp/nayed17-invitations.json';
 
 function getRedisConfig(): { url: string; token: string } | null {
   const url =
@@ -39,8 +40,17 @@ function getRedisConfig(): { url: string; token: string } | null {
   return null;
 }
 
-export function getStorageMode(): 'redis' | 'local-json' {
-  return getRedisConfig() ? 'redis' : 'local-json';
+function isVercelRuntime(): boolean {
+  return Boolean(process.env.VERCEL);
+}
+
+function getJsonFilePath(): string {
+  return isVercelRuntime() ? VERCEL_TMP_FILE : LOCAL_DATA_FILE;
+}
+
+export function getStorageMode(): 'redis' | 'vercel-tmp-json' | 'local-json' {
+  if (getRedisConfig()) return 'redis';
+  return isVercelRuntime() ? 'vercel-tmp-json' : 'local-json';
 }
 
 export function createRecordId(): string {
@@ -51,7 +61,7 @@ export function normalizeName(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-function sanitizeRecords(raw: unknown): InvitationRecord[] {
+export function sanitizeRecords(raw: unknown): InvitationRecord[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
@@ -80,6 +90,11 @@ function sanitizeRecords(raw: unknown): InvitationRecord[] {
     });
 }
 
+async function readJsonFromFile(filePath: string): Promise<InvitationRecord[]> {
+  const content = await readFile(filePath, 'utf-8');
+  return sanitizeRecords(JSON.parse(content));
+}
+
 export async function readInvitations(): Promise<InvitationRecord[]> {
   const redis = getRedisConfig();
   if (redis) {
@@ -99,12 +114,22 @@ export async function readInvitations(): Promise<InvitationRecord[]> {
     }
   }
 
+  const primaryPath = getJsonFilePath();
   try {
-    const content = await readFile(DATA_FILE, 'utf-8');
-    return sanitizeRecords(JSON.parse(content));
+    return await readJsonFromFile(primaryPath);
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException)?.code;
-    if (code === 'ENOENT') return [];
+    if (code === 'ENOENT') {
+      // If running with read-only project root fallback, try /tmp
+      if (primaryPath !== VERCEL_TMP_FILE) {
+        try {
+          return await readJsonFromFile(VERCEL_TMP_FILE);
+        } catch {
+          return [];
+        }
+      }
+      return [];
+    }
     throw err;
   }
 }
@@ -128,13 +153,16 @@ export async function writeInvitations(records: InvitationRecord[]): Promise<voi
     return;
   }
 
+  const json = JSON.stringify(clean, null, 2);
+  const primaryPath = getJsonFilePath();
   try {
-    await mkdir(path.dirname(DATA_FILE), { recursive: true });
-    await writeFile(DATA_FILE, JSON.stringify(clean, null, 2), 'utf-8');
+    await mkdir(path.dirname(primaryPath), { recursive: true });
+    await writeFile(primaryPath, json, 'utf-8');
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException)?.code;
-    if (code === 'EROFS' || code === 'EACCES') {
-      throw new Error('STORAGE_NOT_CONFIGURED');
+    if ((code === 'EROFS' || code === 'EACCES') && primaryPath !== VERCEL_TMP_FILE) {
+      await writeFile(VERCEL_TMP_FILE, json, 'utf-8');
+      return;
     }
     throw err;
   }

@@ -93,15 +93,6 @@ export const POST: APIRoute = async ({ request }) => {
     return jsonResponse({ ok: true, invitation: savedRecord, storage: getStorageMode() });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unexpected error';
-    if (message === 'STORAGE_NOT_CONFIGURED') {
-      return jsonResponse(
-        {
-          error: 'STORAGE_NOT_CONFIGURED',
-          message: 'Almacenamiento remoto no configurado aún.'
-        },
-        503
-      );
-    }
     return jsonResponse({ error: message }, 500);
   }
 };
