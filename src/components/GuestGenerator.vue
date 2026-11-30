@@ -2,7 +2,10 @@
   <div class="generator-page">
     <header class="gen-header">
       <div class="header-top-row">
-        <a href="/" class="back-link">← Ver invitación</a>
+        <a href="/" class="back-link">
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          Ver invitación
+        </a>
         <div class="header-tools">
           <button
             type="button"
@@ -11,7 +14,8 @@
             @click="fetchInvitations"
             title="Recargar confirmaciones y canciones"
           >
-            {{ isLoading ? '⏳' : '🔄' }} Actualizar
+            <i class="fa-solid fa-arrows-rotate" :class="{ 'fa-spin': isLoading }" aria-hidden="true"></i>
+            Actualizar
           </button>
           <button
             type="button"
@@ -20,7 +24,8 @@
             @click="exportJson"
             title="Descargar respaldo JSON"
           >
-            ⬇️ JSON
+            <i class="fa-solid fa-download" aria-hidden="true"></i>
+            JSON
           </button>
         </div>
       </div>
@@ -34,7 +39,8 @@
 
     <!-- Storage Warning if production Redis is not yet configured -->
     <div v-if="storageError" class="alert-banner">
-      <strong>⚠️ Atención:</strong> {{ storageError }}
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <strong> Atención:</strong> {{ storageError }}
     </div>
 
     <!-- Summary Stats Bar -->
@@ -45,19 +51,19 @@
       </div>
       <div class="stat-pill stat-yes">
         <span class="stat-num">{{ yesCount }}</span>
-        <span class="stat-label">✅ Asisten</span>
+        <span class="stat-label"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Asisten</span>
       </div>
       <div class="stat-pill stat-no">
         <span class="stat-num">{{ noCount }}</span>
-        <span class="stat-label">🥺 No van</span>
+        <span class="stat-label"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> No van</span>
       </div>
       <div class="stat-pill stat-pending">
         <span class="stat-num">{{ pendingCount }}</span>
-        <span class="stat-label">⏳ Pendientes</span>
+        <span class="stat-label"><i class="fa-solid fa-clock" aria-hidden="true"></i> Pendientes</span>
       </div>
       <div class="stat-pill stat-karaoke">
         <span class="stat-num">{{ karaokeList.length }}</span>
-        <span class="stat-label">🎤 Canciones</span>
+        <span class="stat-label"><i class="fa-solid fa-microphone-lines" aria-hidden="true"></i> Canciones</span>
       </div>
     </section>
 
@@ -69,7 +75,8 @@
         :class="{ active: activeTab === 'guests' }"
         @click="activeTab = 'guests'"
       >
-        🎀 Invitados ({{ guestList.length }})
+        <i class="fa-solid fa-users" aria-hidden="true"></i>
+        Invitados ({{ guestList.length }})
       </button>
       <button
         type="button"
@@ -77,7 +84,8 @@
         :class="{ active: activeTab === 'karaoke' }"
         @click="activeTab = 'karaoke'"
       >
-        🎤 Karaoke ({{ karaokeList.length }})
+        <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
+        Karaoke ({{ karaokeList.length }})
       </button>
     </nav>
 
@@ -85,7 +93,10 @@
     <template v-if="activeTab === 'guests'">
       <!-- Single Guest Quick Builder -->
       <section class="gen-card">
-        <h2 class="section-heading">✨ Crear invitación rápida</h2>
+        <h2 class="section-heading">
+          <i class="fa-solid fa-wand-magic-sparkles heading-icon" aria-hidden="true"></i>
+          Crear invitación rápida
+        </h2>
 
         <div class="field-group">
           <label for="single-name">Nombre del invitado / familia</label>
@@ -126,12 +137,17 @@
 
         <!-- Live Script Font Preview -->
         <div class="preview-box">
-          <span class="preview-eyebrow">✦ Invitación especial para ✦</span>
+          <span class="preview-eyebrow">
+            <i class="fa-solid fa-star" aria-hidden="true"></i>
+            Invitación especial para
+            <i class="fa-solid fa-star" aria-hidden="true"></i>
+          </span>
           <p class="preview-script-name">
             {{ singleName.trim() || 'María José' }}
           </p>
           <span v-if="singlePasses" class="preview-passes">
-            🎟️ Pase válido para {{ singlePasses }} {{ singlePasses === 1 ? 'persona' : 'personas' }}
+            <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+            Pase válido para {{ singlePasses }} {{ singlePasses === 1 ? 'persona' : 'personas' }}
           </span>
         </div>
 
@@ -142,7 +158,8 @@
           :disabled="!singleName.trim() || isSaving"
           @click="addSingleToList"
         >
-          {{ isSaving ? 'Guardando...' : '+ Guardar invitación y generar enlace único' }}
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          {{ isSaving ? 'Guardando...' : 'Guardar invitación y generar enlace único' }}
         </button>
 
         <div class="url-preview-box">
@@ -156,7 +173,8 @@
             :disabled="!singleName.trim()"
             @click="copyText(singleUrl, 'single-url')"
           >
-            {{ copiedKey === 'single-url' ? '✓ ¡Enlace copiado!' : '🔗 Copiar enlace' }}
+            <i :class="copiedKey === 'single-url' ? 'fa-solid fa-check' : 'fa-solid fa-link'" aria-hidden="true"></i>
+            {{ copiedKey === 'single-url' ? '¡Enlace copiado!' : 'Copiar enlace' }}
           </button>
 
           <button
@@ -165,7 +183,8 @@
             :disabled="!singleName.trim()"
             @click="copyText(buildWaMessage(singleName, singlePasses), 'single-msg')"
           >
-            {{ copiedKey === 'single-msg' ? '✓ ¡Mensaje copiado!' : '💬 Copiar mensaje' }}
+            <i :class="copiedKey === 'single-msg' ? 'fa-solid fa-check' : 'fa-solid fa-comment-dots'" aria-hidden="true"></i>
+            {{ copiedKey === 'single-msg' ? '¡Mensaje copiado!' : 'Copiar mensaje' }}
           </button>
 
           <a
@@ -175,7 +194,8 @@
             rel="noopener noreferrer"
             class="btn-action btn-whatsapp"
           >
-            📲 Enviar por WhatsApp
+            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+            Enviar por WhatsApp
           </a>
           <button
             v-else
@@ -183,7 +203,8 @@
             class="btn-action btn-whatsapp"
             disabled
           >
-            📲 Enviar por WhatsApp
+            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+            Enviar por WhatsApp
           </button>
 
           <a
@@ -193,7 +214,8 @@
             rel="noopener noreferrer"
             class="btn-action btn-outline"
           >
-            👁️ Abrir vista previa
+            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+            Abrir vista previa
           </a>
           <button
             v-else
@@ -201,14 +223,18 @@
             class="btn-action btn-outline"
             disabled
           >
-            👁️ Abrir vista previa
+            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+            Abrir vista previa
           </button>
         </div>
       </section>
 
       <!-- Batch Paste Import -->
       <section class="gen-card">
-        <h2 class="section-heading">📋 Agregar varios invitados a la vez</h2>
+        <h2 class="section-heading">
+          <i class="fa-solid fa-list-ul heading-icon" aria-hidden="true"></i>
+          Agregar varios invitados a la vez
+        </h2>
         <p class="helper-text">
           Escribe un nombre por línea. Si quieres indicar pases, agrega una coma y el número (ej. <code>Sofía, 2</code>).
         </p>
@@ -226,7 +252,8 @@
           :disabled="!batchInput.trim() || isSaving"
           @click="importBatch"
         >
-          ✨ Generar enlaces de la lista
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+          Generar enlaces de la lista
         </button>
       </section>
 
@@ -234,7 +261,10 @@
       <section v-if="guestList.length > 0" class="gen-card">
         <div class="list-header">
           <div>
-            <h2 class="section-heading">🎀 Lista de invitados ({{ guestList.length }})</h2>
+            <h2 class="section-heading">
+              <i class="fa-solid fa-users heading-icon" aria-hidden="true"></i>
+              Lista de invitados ({{ guestList.length }})
+            </h2>
             <p class="helper-text">
               Enviadas: {{ sentCount }} de {{ guestList.length }} · Confirmadas: {{ yesCount }}
             </p>
@@ -245,7 +275,8 @@
               class="btn-copy-all"
               @click="copyText(allLinksText, 'all-links')"
             >
-              {{ copiedKey === 'all-links' ? '✓ Copiados' : '📋 Copiar todos' }}
+              <i :class="copiedKey === 'all-links' ? 'fa-solid fa-check' : 'fa-solid fa-copy'" aria-hidden="true"></i>
+              {{ copiedKey === 'all-links' ? 'Copiados' : 'Copiar todos' }}
             </button>
             <button type="button" class="btn-clear" @click="clearAllGuests">
               Vaciar
@@ -291,6 +322,7 @@
 
               <div class="badge-stack">
                 <span class="rsvp-badge" :class="`badge-${item.rsvpStatus}`">
+                  <i :class="rsvpIcon(item.rsvpStatus)" aria-hidden="true"></i>
                   {{ rsvpLabel(item.rsvpStatus) }}
                 </span>
                 <button
@@ -300,7 +332,8 @@
                   @click="toggleSent(item)"
                   :title="item.sent ? 'Marcar como pendiente de envío' : 'Marcar como enviada'"
                 >
-                  {{ item.sent ? '✓ Enviada' : 'Sin enviar' }}
+                  <i :class="item.sent ? 'fa-solid fa-check' : 'fa-solid fa-envelope-open-text'" aria-hidden="true"></i>
+                  {{ item.sent ? 'Enviada' : 'Sin enviar' }}
                 </button>
               </div>
             </div>
@@ -308,17 +341,22 @@
             <!-- Karaoke Song & RSVP Message if present -->
             <div v-if="item.karaokeSong || item.rsvpMessage" class="guest-details-box">
               <div v-if="item.karaokeSong" class="detail-song-row">
-                <span class="detail-song-text">🎤 {{ item.karaokeSong }}</span>
+                <span class="detail-song-text">
+                  <i class="fa-solid fa-microphone-lines detail-icon" aria-hidden="true"></i>
+                  {{ item.karaokeSong }}
+                </span>
                 <button
                   type="button"
                   class="song-copy-chip"
                   @click="copyText(item.karaokeSong, `g-song-${item.id}`)"
                 >
-                  {{ copiedKey === `g-song-${item.id}` ? '✓' : 'Copiar' }}
+                  <i :class="copiedKey === `g-song-${item.id}` ? 'fa-solid fa-check' : 'fa-solid fa-copy'" aria-hidden="true"></i>
+                  {{ copiedKey === `g-song-${item.id}` ? 'Copiada' : 'Copiar' }}
                 </button>
               </div>
               <p v-if="item.rsvpMessage" class="detail-msg-text">
-                💌 "{{ item.rsvpMessage }}"
+                <i class="fa-regular fa-comment detail-icon" aria-hidden="true"></i>
+                "{{ item.rsvpMessage }}"
               </p>
             </div>
 
@@ -328,7 +366,8 @@
                 class="mini-btn"
                 @click="copyText(itemUrl(item), item.id)"
               >
-                {{ copiedKey === item.id ? '✓ Link' : '🔗 Link' }}
+                <i :class="copiedKey === item.id ? 'fa-solid fa-check' : 'fa-solid fa-link'" aria-hidden="true"></i>
+                {{ copiedKey === item.id ? 'Link' : 'Link' }}
               </button>
 
               <button
@@ -336,7 +375,8 @@
                 class="mini-btn"
                 @click="copyText(buildWaMessage(item.name, item.passes, item.id), `${item.id}-msg`)"
               >
-                {{ copiedKey === `${item.id}-msg` ? '✓ Msg' : '💬 Msg' }}
+                <i :class="copiedKey === `${item.id}-msg` ? 'fa-solid fa-check' : 'fa-solid fa-comment-dots'" aria-hidden="true"></i>
+                Msg
               </button>
 
               <a
@@ -346,7 +386,8 @@
                 class="mini-btn mini-wa"
                 @click="markAsSent(item)"
               >
-                📲 WhatsApp
+                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                WhatsApp
               </a>
 
               <a
@@ -356,7 +397,7 @@
                 class="mini-btn mini-view"
                 title="Ver invitación"
               >
-                👁️
+                <i class="fa-solid fa-eye" aria-hidden="true"></i>
               </a>
 
               <button
@@ -365,7 +406,7 @@
                 @click="removeGuest(item.id)"
                 aria-label="Eliminar invitado"
               >
-                ✕
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
               </button>
             </div>
           </li>
@@ -382,7 +423,10 @@
       <section class="gen-card">
         <div class="list-header">
           <div>
-            <h2 class="section-heading">🎤 Lista de Karaoke ({{ karaokeList.length }})</h2>
+            <h2 class="section-heading">
+              <i class="fa-solid fa-microphone-lines heading-icon" aria-hidden="true"></i>
+              Lista de Karaoke ({{ karaokeList.length }})
+            </h2>
             <p class="helper-text">
               Canciones elegidas por tus invitados al confirmar asistencia.
             </p>
@@ -396,7 +440,8 @@
             class="btn-action btn-secondary"
             @click="copyText(allSongsOnlyText, 'all-songs-only')"
           >
-            {{ copiedKey === 'all-songs-only' ? '✓ ¡Canciones copiadas!' : '📋 Copiar todas' }}
+            <i :class="copiedKey === 'all-songs-only' ? 'fa-solid fa-check' : 'fa-solid fa-copy'" aria-hidden="true"></i>
+            {{ copiedKey === 'all-songs-only' ? '¡Canciones copiadas!' : 'Copiar todas' }}
           </button>
 
           <button
@@ -404,7 +449,8 @@
             class="btn-action btn-outline"
             @click="copyText(allSongsWithGuestsText, 'all-songs-guests')"
           >
-            {{ copiedKey === 'all-songs-guests' ? '✓ ¡Lista copiada!' : '📋 Copiar con nombres' }}
+            <i :class="copiedKey === 'all-songs-guests' ? 'fa-solid fa-check' : 'fa-solid fa-list-check'" aria-hidden="true"></i>
+            {{ copiedKey === 'all-songs-guests' ? '¡Lista copiada!' : 'Copiar con nombres' }}
           </button>
         </div>
 
@@ -425,7 +471,8 @@
                 class="btn-copy-song"
                 @click="copyText(item.karaokeSong, `k-song-${item.id}`)"
               >
-                {{ copiedKey === `k-song-${item.id}` ? '✓ Copiada' : '📋 Copiar' }}
+                <i :class="copiedKey === `k-song-${item.id}` ? 'fa-solid fa-check' : 'fa-solid fa-copy'" aria-hidden="true"></i>
+                {{ copiedKey === `k-song-${item.id}` ? 'Copiada' : 'Copiar' }}
               </button>
               <button
                 type="button"
@@ -433,14 +480,17 @@
                 title="Quitar canción"
                 @click="clearSong(item.id)"
               >
-                ✕
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
               </button>
             </div>
           </li>
         </ul>
 
         <div v-else class="empty-karaoke">
-          <p>🎤 Todavía no hay canciones registradas.</p>
+          <p>
+            <i class="fa-solid fa-microphone-lines heading-icon" aria-hidden="true"></i>
+            Todavía no hay canciones registradas.
+          </p>
           <p class="helper-text">
             Cuando tus invitados confirmen asistencia y escriban su canción, aparecerán aquí automáticamente.
           </p>
@@ -449,7 +499,10 @@
 
       <!-- Manual Karaoke Song Add -->
       <section class="gen-card">
-        <h2 class="section-heading">➕ Agregar canción manualmente</h2>
+        <h2 class="section-heading">
+          <i class="fa-solid fa-plus heading-icon" aria-hidden="true"></i>
+          Agregar canción manualmente
+        </h2>
         <div class="manual-song-form">
           <div class="field-group">
             <label for="manual-guest">Nombre de quien la canta</label>
@@ -476,7 +529,8 @@
             :disabled="!manualSongTitle.trim() || isSaving"
             @click="addManualSong"
           >
-            🎤 Agregar al Karaoke
+            <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
+            Agregar al Karaoke
           </button>
         </div>
       </section>
@@ -599,9 +653,15 @@ const allSongsWithGuestsText = computed(() =>
 );
 
 const rsvpLabel = (status: RsvpStatus): string => {
-  if (status === 'si') return '✅ Confirma';
-  if (status === 'no') return '🥺 No va';
-  return '⏳ Sin confirmar';
+  if (status === 'si') return 'Confirma';
+  if (status === 'no') return 'No va';
+  return 'Sin confirmar';
+};
+
+const rsvpIcon = (status: RsvpStatus): string => {
+  if (status === 'si') return 'fa-solid fa-circle-check';
+  if (status === 'no') return 'fa-solid fa-circle-xmark';
+  return 'fa-solid fa-clock';
 };
 
 const buildWaMessage = (name: string, passes: number | null, id?: string) => {
@@ -983,6 +1043,14 @@ const exportJson = () => {
   font-size: 1.12rem;
   font-weight: 700;
   color: #3a2b32;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heading-icon,
+.detail-icon {
+  color: #b85d80;
 }
 
 .helper-text {

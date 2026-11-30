@@ -3,7 +3,9 @@
     <!-- Trigger Button -->
     <button class="rsvp-trigger-btn" @click="isOpen = true">
       <span class="btn-shimmer"></span>
-      <span class="btn-icon">🎀</span>
+      <span class="btn-icon" aria-hidden="true">
+        <i class="fa-solid fa-envelope-open-text"></i>
+      </span>
       <span class="btn-text">Confirmar Asistencia</span>
     </button>
 
@@ -12,7 +14,7 @@
       <div v-if="isOpen" class="modal-backdrop" @click.self="isOpen = false">
         <div class="modal-content">
           <button class="close-btn" @click="isOpen = false" aria-label="Cerrar">
-            ✕
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
 
           <div class="modal-header">
@@ -24,7 +26,8 @@
               Confirma tu asistencia para celebrar juntos mis 17 años.
             </p>
             <p v-if="guestPasses" class="modal-passes">
-              🎟️ Tu invitación incluye {{ guestPasses }} {{ guestPasses === 1 ? 'pase' : 'pases' }}
+              <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+              Tu invitación incluye {{ guestPasses }} {{ guestPasses === 1 ? 'pase' : 'pases' }}
             </p>
           </div>
 
@@ -48,7 +51,8 @@
                   :class="{ active: attendanceStatus === 'si' }"
                   @click="attendanceStatus = 'si'"
                 >
-                  <span>🎉</span> ¡Sí, ahí estaré!
+                  <i class="fa-solid fa-champagne-glasses" aria-hidden="true"></i>
+                  ¡Sí, ahí estaré!
                 </button>
                 <button
                   type="button"
@@ -56,14 +60,17 @@
                   :class="{ active: attendanceStatus === 'no' }"
                   @click="attendanceStatus = 'no'"
                 >
-                  <span>🥺</span> No podré ir
+                  <i class="fa-regular fa-face-sad-tear" aria-hidden="true"></i>
+                  No podré ir
                 </button>
               </div>
             </div>
 
             <div v-if="attendanceStatus === 'si'" class="karaoke-box">
               <div class="karaoke-head">
-                <span class="karaoke-emoji" aria-hidden="true">🎤</span>
+                <span class="karaoke-icon" aria-hidden="true">
+                  <i class="fa-solid fa-microphone-lines"></i>
+                </span>
                 <div>
                   <p class="karaoke-title">¡Tendremos Karaoke!</p>
                   <p class="karaoke-sub">Agrega una canción de tu elección para cantarla juntos.</p>
@@ -92,12 +99,7 @@
             </div>
 
             <button type="submit" class="submit-whatsapp-btn">
-              <svg viewBox="0 0 24 24" class="wa-icon">
-                <path
-                  fill="currentColor"
-                  d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c4.54 0 8.24 3.7 8.24 8.24 0 2.2-.86 4.28-2.42 5.84-1.56 1.56-3.64 2.42-5.83 2.42-1.46 0-2.88-.39-4.13-1.13l-.3-.18-3.08.81.82-3-.2-.31c-.81-1.3-1.24-2.81-1.24-4.45 0-4.54 3.7-8.24 8.24-8.24m4.52 11.59c-.25-.13-1.47-.72-1.7-.81-.23-.08-.39-.13-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.13-1.06-.39-2.02-1.25-.75-.67-1.26-1.5-1.4-1.75-.15-.25-.02-.39.11-.51.11-.11.25-.29.38-.44.12-.14.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.13-.56-1.35-.77-1.85-.2-.49-.41-.42-.56-.43h-.48c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.61.13.17 1.78 2.72 4.31 3.81.6.26 1.07.42 1.44.54.61.19 1.16.17 1.6.1.49-.07 1.47-.6 1.68-1.18.21-.59.21-1.09.14-1.19-.06-.1-.22-.17-.47-.29"
-                />
-              </svg>
+              <i class="fa-brands fa-whatsapp wa-icon" aria-hidden="true"></i>
               Confirmar por WhatsApp
             </button>
           </form>
@@ -443,9 +445,11 @@ const sendWhatsApp = () => {
   text-align: left;
 }
 
-.karaoke-emoji {
-  font-size: 1.35rem;
-  line-height: 1.1;
+.karaoke-icon {
+  font-size: 1.2rem;
+  line-height: 1.2;
+  color: #b85d80;
+  margin-top: 2px;
 }
 
 .karaoke-title {
@@ -489,8 +493,8 @@ const sendWhatsApp = () => {
 }
 
 .wa-icon {
-  width: 22px;
-  height: 22px;
+  font-size: 1.25rem;
+  line-height: 1;
 }
 
 @keyframes slideUp {

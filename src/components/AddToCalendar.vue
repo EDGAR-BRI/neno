@@ -16,11 +16,11 @@
     <Transition name="slide">
       <div v-if="showMenu" class="cal-dropdown">
         <a :href="googleCalUrl" target="_blank" rel="noopener noreferrer" class="dropdown-item">
-          <span class="item-icon">🗓️</span>
+          <span class="item-icon" aria-hidden="true"><i class="fa-brands fa-google"></i></span>
           <span>Google Calendar</span>
         </a>
         <button type="button" @click="downloadIcs" class="dropdown-item">
-          <span class="item-icon">🍎</span>
+          <span class="item-icon" aria-hidden="true"><i class="fa-brands fa-apple"></i></span>
           <span>Apple / Outlook (.ics)</span>
         </button>
       </div>
@@ -169,7 +169,10 @@ const downloadIcs = () => {
 }
 
 .item-icon {
-  font-size: 1.1rem;
+  font-size: 1rem;
+  width: 20px;
+  text-align: center;
+  color: #b85d80;
 }
 
 .slide-enter-active,

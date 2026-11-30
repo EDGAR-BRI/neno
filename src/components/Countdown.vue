@@ -1,13 +1,15 @@
 <template>
   <div class="countdown-card">
     <div class="countdown-header">
-      <span class="sparkle-icon">🪩</span>
+      <i class="fa-solid fa-star sparkle-icon" aria-hidden="true"></i>
       <span class="countdown-title">FALTAN PARA LOS 17 DE NAYED</span>
-      <span class="sparkle-icon">🪩</span>
+      <i class="fa-solid fa-star sparkle-icon" aria-hidden="true"></i>
     </div>
 
     <div v-if="isPartyDay" class="party-day-banner">
-      ✨ ¡Hoy celebramos los 17 de Nayed! 🎉
+      <i class="fa-solid fa-cake-candles" aria-hidden="true"></i>
+      ¡Hoy celebramos los 17 de Nayed!
+      <i class="fa-solid fa-champagne-glasses" aria-hidden="true"></i>
     </div>
 
     <div v-else class="countdown-grid">
@@ -106,7 +108,8 @@ onUnmounted(() => {
 }
 
 .sparkle-icon {
-  font-size: 0.9rem;
+  font-size: 0.78rem;
+  color: #c87b99;
 }
 
 .countdown-title {

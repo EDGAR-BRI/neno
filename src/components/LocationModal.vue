@@ -23,7 +23,9 @@
     <Transition name="fade">
       <div v-if="isOpen" class="loc-modal-backdrop" @click.self="isOpen = false">
         <div class="loc-modal-card">
-          <button class="loc-close-btn" @click="isOpen = false" aria-label="Cerrar">✕</button>
+          <button class="loc-close-btn" @click="isOpen = false" aria-label="Cerrar">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
 
           <div class="loc-icon-bubble">
             <svg viewBox="0 0 24 24" class="bubble-pin" fill="none" stroke="currentColor" stroke-width="2">
@@ -45,7 +47,7 @@
               rel="noopener noreferrer" 
               class="map-btn open-location"
             >
-              <span class="btn-emoji">📍</span>
+              <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
               <span>Abrir Ubicación</span>
             </a>
           </div>

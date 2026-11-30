@@ -77,7 +77,9 @@ const pageDescription = rawGuest
     <!-- Event Detail Cards -->
     <div class="party-info-grid">
       <div class="info-card">
-        <span class="info-icon">🪩</span>
+        <span class="info-icon" aria-hidden="true">
+          <i class="fa-solid fa-champagne-glasses"></i>
+        </span>
         <div class="info-content">
           <h4>¡A celebrar mis 17!</h4>
           <p>Ven con tu mejor vibra y ganas de pasar una tarde súper especial.</p>
@@ -85,7 +87,9 @@ const pageDescription = rawGuest
       </div>
 
       <div class="info-card">
-        <span class="info-icon">🎀</span>
+        <span class="info-icon" aria-hidden="true">
+          <i class="fa-solid fa-camera-retro"></i>
+        </span>
         <div class="info-content">
           <h4>Compartir & Fotos</h4>
           <p>Música, snacks, pastel de cumpleaños y muchos recuerdos juntos.</p>
@@ -93,7 +97,9 @@ const pageDescription = rawGuest
       </div>
 
       <div class="info-card">
-        <span class="info-icon">🎤</span>
+        <span class="info-icon" aria-hidden="true">
+          <i class="fa-solid fa-microphone-lines"></i>
+        </span>
         <div class="info-content">
           <h4>Noche de Karaoke</h4>
           <p>¡Tendremos karaoke! Al confirmar tu asistencia agrega la canción que quieres cantar.</p>
@@ -107,7 +113,11 @@ const pageDescription = rawGuest
         "Tu presencia hará de mis 17 un recuerdo inolvidable."
       </p>
       <div class="footer-signature">
-        <span>🎀 ¡Te espero! — Nayed 🪩</span>
+        <span>
+          <i class="fa-solid fa-heart" aria-hidden="true"></i>
+          ¡Te espero! — Nayed
+          <i class="fa-solid fa-star" aria-hidden="true"></i>
+        </span>
       </div>
       <div class="replay-intro-wrap">
         <button 
@@ -115,7 +125,8 @@ const pageDescription = rawGuest
           class="replay-btn" 
           onclick="window.dispatchEvent(new CustomEvent('replay-star-intro'))"
         >
-          ✨ Ver animación de entrada
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+          Ver animación de entrada
         </button>
       </div>
     </footer>
@@ -172,8 +183,15 @@ const pageDescription = rawGuest
 }
 
 .info-icon {
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   line-height: 1;
+  color: #f5b8cd;
+  width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .info-content h4 {

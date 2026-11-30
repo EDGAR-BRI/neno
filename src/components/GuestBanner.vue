@@ -4,15 +4,15 @@
       <div class="banner-shimmer"></div>
       <div class="banner-inner">
         <div class="banner-eyebrow">
-          <span class="sparkle-dot">✦</span>
+          <i class="fa-solid fa-star sparkle-dot" aria-hidden="true"></i>
           <span>Invitación especial para</span>
-          <span class="sparkle-dot">✦</span>
+          <i class="fa-solid fa-star sparkle-dot" aria-hidden="true"></i>
         </div>
 
         <p class="guest-name-script">{{ guest.name }}</p>
 
         <div v-if="guest.passes" class="passes-pill">
-          <span aria-hidden="true">🎟️</span>
+          <i class="fa-solid fa-ticket" aria-hidden="true"></i>
           <span>
             Pase válido para {{ guest.passes }}
             {{ guest.passes === 1 ? 'persona' : 'personas' }}

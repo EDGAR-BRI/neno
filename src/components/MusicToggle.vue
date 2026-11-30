@@ -6,7 +6,9 @@
       @click="toggleAudio"
       title="Música de fiesta"
     >
-      <span class="music-icon">{{ isPlaying ? '🔊' : '🎵' }}</span>
+      <span class="music-icon" aria-hidden="true">
+        <i :class="isPlaying ? 'fa-solid fa-volume-high' : 'fa-solid fa-music'"></i>
+      </span>
       <span class="music-label">{{ isPlaying ? 'Pausar Música' : 'Música de Fiesta' }}</span>
       <span v-if="isPlaying" class="equalizer">
         <span class="bar bar-1"></span>

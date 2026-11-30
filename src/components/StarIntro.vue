@@ -9,7 +9,9 @@
     <canvas ref="canvasRef" class="intro-canvas" aria-hidden="true"></canvas>
 
     <div class="center-sparkle" :class="{ 'sparkle-fade': hasZoomStarted }">
-      <span class="sparkle-icon">🪩</span>
+      <span class="sparkle-icon" aria-hidden="true">
+        <i class="fa-solid fa-star"></i>
+      </span>
       <p v-if="guestName" class="intro-guest-name">{{ guestName }}</p>
     </div>
 
