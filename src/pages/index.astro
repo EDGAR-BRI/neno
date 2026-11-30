@@ -7,9 +7,42 @@ import Countdown from '../components/Countdown.vue';
 import RsvpModal from '../components/RsvpModal.vue';
 import AddToCalendar from '../components/AddToCalendar.vue';
 import ScrollIndicator from '../components/ScrollIndicator.vue';
+
+export const prerender = false;
+
+const params = Astro.url.searchParams;
+const rawGuest = (
+  params.get('invitado') ||
+  params.get('nombre') ||
+  params.get('para') ||
+  ''
+).trim().slice(0, 60);
+
+const rawPasses = params.get('pases') || params.get('personas');
+const parsedPasses = rawPasses ? Number.parseInt(rawPasses, 10) : NaN;
+const guestPasses =
+  Number.isFinite(parsedPasses) && parsedPasses >= 1 && parsedPasses <= 20
+    ? parsedPasses
+    : null;
+
+const pageTitle = rawGuest
+  ? `✨ ${rawGuest}, ¡estás invitado a los 17 de Nayed! 🪩🎀`
+  : 'Nayed 17 · Happy Birthday 🪩🎀 | Sábado 5 de Diciembre';
+
+const passesText = guestPasses
+  ? `Pase válido para ${guestPasses} ${guestPasses === 1 ? 'persona' : 'personas'}. `
+  : '';
+
+const pageDescription = rawGuest
+  ? `${passesText}Sábado 5 de Diciembre · 5:00 pm — Compartir & Karaoke en Mi casa. ¡Confirma tu asistencia y elige tu canción!`
+  : 'Te invito a celebrar mis 17 años. Sábado 5 de Diciembre · 5:00 pm — Compartir & Karaoke en Mi casa.';
 ---
 
-<Layout>
+<Layout
+  title={pageTitle}
+  description={pageDescription}
+  ogImage="/assets/og-nayed.jpg?v=2"
+>
   <!-- Rose & Silver Star Iris Entrance Animation -->
   <StarIntro client:load />
 
@@ -56,6 +89,14 @@ import ScrollIndicator from '../components/ScrollIndicator.vue';
         <div class="info-content">
           <h4>Compartir & Fotos</h4>
           <p>Música, snacks, pastel de cumpleaños y muchos recuerdos juntos.</p>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <span class="info-icon">🎤</span>
+        <div class="info-content">
+          <h4>Noche de Karaoke</h4>
+          <p>¡Tendremos karaoke! Al confirmar tu asistencia agrega la canción que quieres cantar.</p>
         </div>
       </div>
     </div>

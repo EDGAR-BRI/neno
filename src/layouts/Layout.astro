@@ -3,13 +3,43 @@ interface Props {
   title?: string;
   description?: string;
   ogImage?: string;
+  ogWidth?: number;
+  ogHeight?: number;
+  ogImageAlt?: string;
 }
 
-const { 
-  title = "Nayed 17 · Te invito a celebrar mi Birthday | Sábado 5 de Diciembre", 
-  description = "Te invito a celebrar mis 17 años. Sábado 5 de Diciembre a las 5:00 pm — Compartir en Mi casa.",
-  ogImage = "/assets/og-nayed.jpg"
+const {
+  title = "Nayed 17 · Happy Birthday 🪩🎀 | Sábado 5 de Diciembre",
+  description = "Te invito a celebrar mis 17 años. Sábado 5 de Diciembre · 5:00 pm — Compartir & Karaoke en Mi casa.",
+  ogImage = "/assets/og-nayed.jpg?v=2",
+  ogWidth = 1200,
+  ogHeight = 630,
+  ogImageAlt = "Happy Birthday 17 — Invitación de cumpleaños de Nayed"
 } = Astro.props;
+
+const envSiteUrl =
+  process.env.PUBLIC_SITE_URL ||
+  import.meta.env.PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : '') ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '');
+
+const requestOrigin = Astro.url.origin;
+const isLocalOrigin =
+  requestOrigin.includes('localhost') || requestOrigin.includes('127.0.0.1');
+
+const siteOrigin = (
+  !isLocalOrigin && requestOrigin.startsWith('http')
+    ? requestOrigin
+    : envSiteUrl || requestOrigin
+).replace(/\/+$/, '');
+
+const absoluteOgImage = ogImage.startsWith('http')
+  ? ogImage
+  : `${siteOrigin}${ogImage.startsWith('/') ? '' : '/'}${ogImage}`;
+
+const canonicalUrl = `${siteOrigin}${Astro.url.pathname}${Astro.url.search}`;
 ---
 
 <!doctype html>
@@ -22,12 +52,28 @@ const {
     <meta name="theme-color" content="#151015" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
 
     <!-- Open Graph / WhatsApp sharing preview -->
+    <meta property="og:site_name" content="Cumpleaños #17 de Nayed" />
+    <meta property="og:locale" content="es_ES" />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={ogImage} />
+    <meta property="og:image" content={absoluteOgImage} />
+    <meta property="og:image:secure_url" content={absoluteOgImage} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content={String(ogWidth)} />
+    <meta property="og:image:height" content={String(ogHeight)} />
+    <meta property="og:image:alt" content={ogImageAlt} />
+
+    <!-- Twitter / Rich link fallback -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={absoluteOgImage} />
 
     <title>{title}</title>
   </head>
