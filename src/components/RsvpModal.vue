@@ -93,6 +93,82 @@
               </div>
             </div>
 
+            <div v-if="attendanceStatus === 'si'" class="photo-box">
+              <div class="photo-head">
+                <span class="photo-icon" aria-hidden="true">
+                  <i class="fa-solid fa-camera-retro"></i>
+                </span>
+                <div>
+                  <p class="photo-title">
+                    Foto para una sorpresa
+                    <i class="fa-solid fa-gift photo-gift-icon" aria-hidden="true"></i>
+                  </p>
+                  <p class="photo-sub">
+                    Sube una foto estilo perfil donde se vea bien tu cara (de frente y con buena luz). ¡Es para una sorpresa en el cumpleaños! Se optimiza automáticamente.
+                  </p>
+                </div>
+              </div>
+
+              <div class="photo-picker-row">
+                <div class="photo-avatar-frame">
+                  <img
+                    v-if="photoPreviewUrl"
+                    :src="photoPreviewUrl"
+                    alt="Vista previa de tu foto de perfil"
+                    class="photo-avatar-img"
+                  />
+                  <div v-else class="photo-avatar-placeholder" aria-hidden="true">
+                    <i class="fa-solid fa-user"></i>
+                  </div>
+                </div>
+
+                <div class="photo-controls">
+                  <input
+                    ref="photoInput"
+                    type="file"
+                    accept="image/*"
+                    class="sr-only-input"
+                    @change="handlePhotoSelect"
+                  />
+                  <button
+                    type="button"
+                    class="photo-upload-btn"
+                    :disabled="isCompressingPhoto || isSubmittingWa || isSavingOnly"
+                    @click="triggerPhotoPicker"
+                  >
+                    <i
+                      :class="isCompressingPhoto ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-cloud-arrow-up'"
+                      aria-hidden="true"
+                    ></i>
+                    {{
+                      isCompressingPhoto
+                        ? 'Optimizando...'
+                        : photoPreviewUrl
+                          ? 'Cambiar foto'
+                          : 'Subir foto de perfil'
+                    }}
+                  </button>
+
+                  <div v-if="photoPreviewUrl" class="photo-meta-row">
+                    <span class="photo-ready-tag">
+                      <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                      {{ photoSizeKb ? `Foto lista · ${photoSizeKb} KB` : 'Foto guardada' }}
+                    </span>
+                    <button
+                      type="button"
+                      class="photo-remove-btn"
+                      :disabled="isCompressingPhoto || isSubmittingWa || isSavingOnly"
+                      @click="clearPhoto"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <p v-if="photoError" class="field-error" role="alert">{{ photoError }}</p>
+            </div>
+
             <div class="form-group">
               <label for="message">Mensaje para Nayed (opcional)</label>
               <textarea
@@ -103,15 +179,22 @@
               ></textarea>
             </div>
 
-            <button type="submit" class="submit-whatsapp-btn">
-              <i class="fa-brands fa-whatsapp wa-icon" aria-hidden="true"></i>
-              Confirmar por WhatsApp
+            <button
+              type="submit"
+              class="submit-whatsapp-btn"
+              :disabled="isSubmittingWa || isCompressingPhoto || isSavingOnly"
+            >
+              <i
+                :class="isSubmittingWa ? 'fa-solid fa-spinner fa-spin wa-icon' : 'fa-brands fa-whatsapp wa-icon'"
+                aria-hidden="true"
+              ></i>
+              {{ isSubmittingWa ? 'Guardando y abriendo WhatsApp...' : 'Confirmar por WhatsApp' }}
             </button>
 
             <button
               type="button"
               class="submit-save-btn"
-              :disabled="isSavingOnly"
+              :disabled="isSavingOnly || isCompressingPhoto || isSubmittingWa"
               @click="saveResponseOnly"
             >
               <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
@@ -134,8 +217,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { getGuestFromUrl } from '../utils/guestUrl';
+import { compressProfilePhoto } from '../utils/imageCompress';
 
 const MY_RSVP_STORAGE_PREFIX = 'nayed17_my_rsvp_v1:';
 
@@ -146,6 +230,7 @@ interface StoredLocalRsvp {
   status: 'si' | 'no';
   song: string;
   message: string;
+  hasPhoto?: boolean;
   savedAt: string;
 }
 
@@ -159,9 +244,29 @@ const karaokeSong = ref('');
 const songError = ref('');
 const customMessage = ref('');
 const isSavingOnly = ref(false);
+const isSubmittingWa = ref(false);
 const saveFeedback = ref('');
 const saveError = ref('');
 const hasConfirmedBefore = ref(false);
+
+const photoInput = ref<HTMLInputElement | null>(null);
+const hasExistingPhoto = ref(false);
+const photoCacheBust = ref(Date.now());
+const pendingPhotoData = ref<string | null>(null);
+const removeExistingPhoto = ref(false);
+const photoSizeKb = ref<number | null>(null);
+const isCompressingPhoto = ref(false);
+const photoError = ref('');
+
+const photoPreviewUrl = computed(() => {
+  if (pendingPhotoData.value) {
+    return pendingPhotoData.value;
+  }
+  if (hasExistingPhoto.value && !removeExistingPhoto.value && guestId.value) {
+    return `/api/photo?id=${encodeURIComponent(guestId.value)}&v=${photoCacheBust.value}`;
+  }
+  return '';
+});
 
 function getLocalRsvpStorageKey(id: string, name: string): string {
   const keyPart = id.trim() || name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -183,6 +288,7 @@ function readLocalRsvp(id: string, name: string): StoredLocalRsvp | null {
       status: parsed.status,
       song: typeof parsed.song === 'string' ? parsed.song : '',
       message: typeof parsed.message === 'string' ? parsed.message : '',
+      hasPhoto: Boolean(parsed.hasPhoto),
       savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : ''
     };
   } catch {
@@ -197,6 +303,43 @@ function writeLocalRsvp(record: StoredLocalRsvp) {
     localStorage.setItem(key, JSON.stringify(record));
   } catch {
     // Ignore storage quota errors
+  }
+}
+
+function triggerPhotoPicker() {
+  photoError.value = '';
+  photoInput.value?.click();
+}
+
+async function handlePhotoSelect(event: Event) {
+  const input = event.target as HTMLInputElement | null;
+  const file = input?.files?.[0];
+  if (!file) return;
+
+  photoError.value = '';
+  saveError.value = '';
+  isCompressingPhoto.value = true;
+
+  try {
+    const compressed = await compressProfilePhoto(file);
+    pendingPhotoData.value = compressed.dataUrl;
+    photoSizeKb.value = compressed.sizeKb;
+    removeExistingPhoto.value = false;
+  } catch (err: unknown) {
+    photoError.value =
+      err instanceof Error ? err.message : 'No se pudo procesar la foto. Intenta con otra.';
+  } finally {
+    isCompressingPhoto.value = false;
+    if (input) input.value = '';
+  }
+}
+
+function clearPhoto() {
+  pendingPhotoData.value = null;
+  photoSizeKb.value = null;
+  photoError.value = '';
+  if (hasExistingPhoto.value) {
+    removeExistingPhoto.value = true;
   }
 }
 
@@ -215,6 +358,9 @@ onMounted(async () => {
     attendanceStatus.value = savedLocal.status;
     karaokeSong.value = savedLocal.song;
     customMessage.value = savedLocal.message;
+    if (savedLocal.hasPhoto && (info.id || savedLocal.id)) {
+      hasExistingPhoto.value = true;
+    }
   }
 
   if (info.id || (savedLocal && (info.name || savedLocal.name))) {
@@ -244,12 +390,19 @@ onMounted(async () => {
             rsvpStatus?: 'pending' | 'si' | 'no';
             karaokeSong?: string;
             rsvpMessage?: string;
+            hasPhoto?: boolean;
           } | null;
         };
         const inv = data?.invitation;
         if (inv) {
           if (inv.id && !guestId.value) {
             guestId.value = inv.id;
+          }
+          if (typeof inv.hasPhoto === 'boolean') {
+            hasExistingPhoto.value = inv.hasPhoto;
+            if (inv.hasPhoto) {
+              photoCacheBust.value = Date.now();
+            }
           }
           if (!savedLocal && (inv.rsvpStatus === 'si' || inv.rsvpStatus === 'no')) {
             hasConfirmedBefore.value = true;
@@ -272,6 +425,7 @@ interface RsvpPayload {
   status: 'si' | 'no';
   song: string;
   message: string;
+  photoData?: string;
 }
 
 function validateAndBuildPayload(): RsvpPayload | null {
@@ -285,8 +439,18 @@ function validateAndBuildPayload(): RsvpPayload | null {
     return null;
   }
   songError.value = '';
+  photoError.value = '';
   saveError.value = '';
   saveFeedback.value = '';
+
+  let photoData: string | undefined;
+  if (isGoing) {
+    if (pendingPhotoData.value) {
+      photoData = pendingPhotoData.value;
+    } else if (removeExistingPhoto.value) {
+      photoData = '';
+    }
+  }
 
   writeLocalRsvp({
     id: guestId.value,
@@ -295,6 +459,7 @@ function validateAndBuildPayload(): RsvpPayload | null {
     status: attendanceStatus.value,
     song: cleanSong,
     message: cleanMessage,
+    hasPhoto: isGoing ? Boolean(photoPreviewUrl.value) : hasExistingPhoto.value,
     savedAt: new Date().toISOString()
   });
 
@@ -304,8 +469,37 @@ function validateAndBuildPayload(): RsvpPayload | null {
     passes: guestPasses.value,
     status: attendanceStatus.value,
     song: cleanSong,
-    message: cleanMessage
+    message: cleanMessage,
+    ...(photoData !== undefined ? { photoData } : {})
   };
+}
+
+function applySavedServerState(
+  payload: RsvpPayload,
+  invitation?: { id?: string; hasPhoto?: boolean } | null
+) {
+  if (invitation?.id) {
+    guestId.value = invitation.id;
+  }
+  if (typeof invitation?.hasPhoto === 'boolean') {
+    hasExistingPhoto.value = invitation.hasPhoto;
+    pendingPhotoData.value = null;
+    removeExistingPhoto.value = false;
+    photoSizeKb.value = null;
+    if (invitation.hasPhoto) {
+      photoCacheBust.value = Date.now();
+    }
+  }
+  writeLocalRsvp({
+    id: guestId.value,
+    name: payload.name,
+    passes: payload.passes,
+    status: payload.status,
+    song: payload.song,
+    message: payload.message,
+    hasPhoto: Boolean(invitation?.hasPhoto ?? photoPreviewUrl.value),
+    savedAt: new Date().toISOString()
+  });
 }
 
 const saveResponseOnly = async () => {
@@ -321,27 +515,18 @@ const saveResponseOnly = async () => {
     });
     const data = (await res.json()) as {
       error?: string;
-      invitation?: { id?: string };
+      invitation?: { id?: string; hasPhoto?: boolean };
     };
     if (!res.ok) {
       saveError.value = data.error || 'No se pudo guardar tu respuesta. Intenta de nuevo.';
       return;
     }
 
-    if (data.invitation?.id) {
-      guestId.value = data.invitation.id;
-      writeLocalRsvp({
-        id: data.invitation.id,
-        name: payload.name,
-        passes: payload.passes,
-        status: payload.status,
-        song: payload.song,
-        message: payload.message,
-        savedAt: new Date().toISOString()
-      });
-    }
+    applySavedServerState(payload, data.invitation);
     hasConfirmedBefore.value = true;
-    saveFeedback.value = '¡Listo! Tu respuesta y canción quedaron guardadas.';
+    saveFeedback.value = data.invitation?.hasPhoto
+      ? '¡Listo! Tu respuesta, canción y foto quedaron guardadas.'
+      : '¡Listo! Tu respuesta y canción quedaron guardadas.';
   } catch {
     saveError.value = 'Error de conexión al guardar. Verifica tu internet e intenta de nuevo.';
   } finally {
@@ -349,54 +534,76 @@ const saveResponseOnly = async () => {
   }
 };
 
-const sendWhatsApp = () => {
+const sendWhatsApp = async () => {
   const payload = validateAndBuildPayload();
   if (!payload) return;
 
-  hasConfirmedBefore.value = true;
-
-  // Guardar confirmación y canción de karaoke en la base compartida sin bloquear el gesto de WhatsApp
-  void fetch('/api/rsvp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    keepalive: true,
-    body: JSON.stringify(payload)
-  }).catch(() => {
-    // No interrumpir el envío por WhatsApp si falla la red
-  });
-
   const isGoing = payload.status === 'si';
-  let text = `🪩 *CONFIRMACIÓN · 17 DE NAYED*\n\n`;
+  const hasPhotoAttached = isGoing && Boolean(photoPreviewUrl.value);
 
-  if (payload.name) {
-    text += `👤 *Invitado:* ${payload.name}\n`;
+  isSubmittingWa.value = true;
+  try {
+    const res = await fetch('/api/rsvp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = (await res.json()) as {
+      error?: string;
+      invitation?: { id?: string; hasPhoto?: boolean };
+    };
+    if (!res.ok) {
+      saveError.value = data.error || 'No se pudo guardar tu confirmación. Intenta de nuevo.';
+      return;
+    }
+
+    applySavedServerState(payload, data.invitation);
+    hasConfirmedBefore.value = true;
+
+    let text = `🪩 *CONFIRMACIÓN · 17 DE NAYED*\n\n`;
+
+    if (payload.name) {
+      text += `👤 *Invitado:* ${payload.name}\n`;
+    }
+    if (payload.passes) {
+      text += `🎟️ *Pases:* ${payload.passes} ${payload.passes === 1 ? 'persona' : 'personas'}\n`;
+    }
+
+    text += `✨ *Respuesta:* ${
+      isGoing
+        ? '¡Hola Nayed! Confirmo con mucho gusto mi asistencia a tus 17 🥳🎀'
+        : '¡Hola Nayed! Lamentablemente no podré asistir esta vez 🥺'
+    }\n`;
+
+    if (payload.song) {
+      text += `🎤 *Canción Karaoke:* ${payload.song}\n`;
+    }
+
+    if (hasPhotoAttached) {
+      text += `📸 *Foto sorpresa:* ¡Lista y subida!\n`;
+    }
+
+    if (payload.message) {
+      text += `💌 *Mensaje:* ${payload.message}\n`;
+    }
+
+    text += `\n📅 *Evento:* Sábado 5 de Diciembre · 5:00 pm\n📍 *Lugar:* Mi casa (https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA)`;
+
+    const rawPhone = (import.meta.env.PUBLIC_WHATSAPP_NUMBER || '').replace(/\D/g, '');
+    const waUrl = rawPhone
+      ? `https://api.whatsapp.com/send?phone=${rawPhone}&text=${encodeURIComponent(text)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+
+    const win = window.open(waUrl, '_blank');
+    if (!win) {
+      window.location.href = waUrl;
+    }
+    isOpen.value = false;
+  } catch {
+    saveError.value = 'Error de conexión al guardar tu foto y respuesta. Intenta de nuevo.';
+  } finally {
+    isSubmittingWa.value = false;
   }
-  if (payload.passes) {
-    text += `🎟️ *Pases:* ${payload.passes} ${payload.passes === 1 ? 'persona' : 'personas'}\n`;
-  }
-
-  text += `✨ *Respuesta:* ${
-    isGoing
-      ? '¡Hola Nayed! Confirmo con mucho gusto mi asistencia a tus 17 🥳🎀'
-      : '¡Hola Nayed! Lamentablemente no podré asistir esta vez 🥺'
-  }\n`;
-
-  if (payload.song) {
-    text += `🎤 *Canción Karaoke:* ${payload.song}\n`;
-  }
-
-  if (payload.message) {
-    text += `💌 *Mensaje:* ${payload.message}\n`;
-  }
-
-  text += `\n📅 *Evento:* Sábado 5 de Diciembre · 5:00 pm\n📍 *Lugar:* Mi casa (https://maps.app.goo.gl/2YRbVZ77zuzh4L7CA)`;
-
-  const rawPhone = (import.meta.env.PUBLIC_WHATSAPP_NUMBER || '').replace(/\D/g, '');
-  const waUrl = rawPhone
-    ? `https://api.whatsapp.com/send?phone=${rawPhone}&text=${encodeURIComponent(text)}`
-    : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-  window.open(waUrl, '_blank');
-  isOpen.value = false;
 };
 </script>
 
@@ -671,11 +878,163 @@ const sendWhatsApp = () => {
   margin-bottom: 2px;
 }
 
-.karaoke-sub {
+.karaoke-sub,
+.photo-sub {
   font-family: 'Montserrat', sans-serif;
   font-size: 0.74rem;
   color: #6b535e;
   line-height: 1.35;
+}
+
+.photo-box {
+  background: linear-gradient(135deg, #fff8fb 0%, #fdf2f6 100%);
+  border: 1px dashed rgba(212, 127, 160, 0.55);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.photo-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+}
+
+.photo-icon {
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: #b85d80;
+  margin-top: 2px;
+}
+
+.photo-title {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #8c3d5d;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.photo-gift-icon {
+  color: #d47fa0;
+}
+
+.photo-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.photo-avatar-frame {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(212, 127, 160, 0.55);
+  background: #ffffff;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(158, 75, 108, 0.14);
+}
+
+.photo-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
+.photo-avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f9eef2;
+  color: #c88ba3;
+  font-size: 1.9rem;
+}
+
+.photo-controls {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.sr-only-input {
+  display: none;
+}
+
+.photo-upload-btn {
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(184, 93, 128, 0.45);
+  background: #ffffff;
+  color: #7c3853;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.15s;
+}
+
+.photo-upload-btn:hover:not(:disabled) {
+  background: #fbe8f0;
+  transform: translateY(-1px);
+}
+
+.photo-upload-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.photo-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo-ready-tag {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #166534;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.photo-remove-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #9f1239;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.photo-remove-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .required-mark {
@@ -711,9 +1070,14 @@ const sendWhatsApp = () => {
   transition: transform 0.2s, background-color 0.2s;
 }
 
-.submit-whatsapp-btn:hover {
+.submit-whatsapp-btn:hover:not(:disabled) {
   background: #20ba59;
   transform: translateY(-1px);
+}
+
+.submit-whatsapp-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .wa-icon {

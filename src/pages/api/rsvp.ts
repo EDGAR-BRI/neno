@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { getStorageMode, sanitizePasses, upsertRsvp } from '../../lib/store';
+import { getStorageMode, isValidPhotoData, sanitizePasses, upsertRsvp } from '../../lib/store';
 
 export const prerender = false;
 
@@ -22,10 +22,20 @@ export const POST: APIRoute = async ({ request }) => {
       status?: 'si' | 'no';
       song?: string;
       message?: string;
+      photoData?: string | null;
     };
 
     if (body.status !== 'si' && body.status !== 'no') {
       return jsonResponse({ error: 'Estado RSVP inválido' }, 400);
+    }
+
+    if (body.photoData !== undefined && body.photoData !== null && body.photoData !== '') {
+      if (typeof body.photoData !== 'string' || !isValidPhotoData(body.photoData)) {
+        return jsonResponse(
+          { error: 'La foto es demasiado pesada o tiene un formato no válido. Intenta con otra imagen.' },
+          400
+        );
+      }
     }
 
     const cleanName = typeof body.name === 'string' ? body.name.trim().slice(0, 60) : '';
@@ -45,7 +55,8 @@ export const POST: APIRoute = async ({ request }) => {
       passes: cleanPasses,
       status: body.status,
       song: cleanSong,
-      message: cleanMessage
+      message: cleanMessage,
+      photoData: body.photoData
     });
 
     return jsonResponse({ ok: true, invitation: savedRecord, storage: getStorageMode() });

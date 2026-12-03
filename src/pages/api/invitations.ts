@@ -7,6 +7,7 @@ import {
   getStorageMode,
   importInvitationsMerge,
   insertInvitations,
+  isValidPhotoData,
   readInvitations,
   restoreInvitationsIfEmpty,
   sanitizePasses,
@@ -135,6 +136,7 @@ export const POST: APIRoute = async ({ request }) => {
           rsvpStatus: status,
           karaokeSong: cleanSong,
           rsvpMessage: cleanMessage,
+          hasPhoto: false,
           createdAt: now,
           confirmedAt: status === 'pending' ? null : now
         });
@@ -157,6 +159,7 @@ export const POST: APIRoute = async ({ request }) => {
         rsvpStatus: status,
         karaokeSong: cleanSong,
         rsvpMessage: '',
+        hasPhoto: false,
         createdAt: now,
         confirmedAt: status === 'pending' ? null : now
       });
@@ -186,10 +189,17 @@ export const PATCH: APIRoute = async ({ request }) => {
       rsvpStatus?: 'pending' | 'si' | 'no';
       karaokeSong?: string;
       rsvpMessage?: string;
+      photoData?: string | null;
     };
 
     if (!body.id) {
       return jsonResponse({ error: 'ID requerido' }, 400);
+    }
+
+    if (body.photoData !== undefined && body.photoData !== null && body.photoData !== '') {
+      if (typeof body.photoData !== 'string' || !isValidPhotoData(body.photoData)) {
+        return jsonResponse({ error: 'Formato o tamaño de foto inválido' }, 400);
+      }
     }
 
     const { updated, invitations } = await updateInvitation(body.id, {
@@ -198,7 +208,8 @@ export const PATCH: APIRoute = async ({ request }) => {
       passes: body.passes,
       rsvpStatus: body.rsvpStatus,
       karaokeSong: body.karaokeSong,
-      rsvpMessage: body.rsvpMessage
+      rsvpMessage: body.rsvpMessage,
+      photoData: body.photoData
     });
 
     if (!updated) {

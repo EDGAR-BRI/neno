@@ -87,6 +87,10 @@
         <span class="stat-num">{{ karaokeList.length }}</span>
         <span class="stat-label"><i class="fa-solid fa-microphone-lines" aria-hidden="true"></i> Canciones</span>
       </div>
+      <div class="stat-pill stat-photos">
+        <span class="stat-num">{{ photoCount }}</span>
+        <span class="stat-label"><i class="fa-solid fa-camera-retro" aria-hidden="true"></i> Fotos</span>
+      </div>
     </section>
 
     <!-- Main Admin Tabs -->
@@ -335,11 +339,22 @@
             :class="[`rsvp-${item.rsvpStatus}`, { sent: item.sent }]"
           >
             <div class="guest-item-top">
-              <div class="guest-item-info">
-                <span class="guest-item-name">{{ item.name }}</span>
-                <span v-if="item.passes" class="guest-item-passes">
-                  {{ item.passes }} {{ item.passes === 1 ? 'pase' : 'pases' }}
-                </span>
+              <div class="guest-identity">
+                <button
+                  v-if="item.hasPhoto"
+                  type="button"
+                  class="guest-avatar-btn"
+                  title="Ver foto de perfil"
+                  @click="openPhotoModal(item)"
+                >
+                  <img :src="photoUrl(item)" :alt="`Foto de ${item.name}`" class="guest-avatar-img" />
+                </button>
+                <div class="guest-item-info">
+                  <span class="guest-item-name">{{ item.name }}</span>
+                  <span v-if="item.passes" class="guest-item-passes">
+                    {{ item.passes }} {{ item.passes === 1 ? 'pase' : 'pases' }}
+                  </span>
+                </div>
               </div>
 
               <div class="badge-stack">
@@ -360,8 +375,8 @@
               </div>
             </div>
 
-            <!-- Karaoke Song & RSVP Message if present -->
-            <div v-if="item.karaokeSong || item.rsvpMessage" class="guest-details-box">
+            <!-- Karaoke Song, RSVP Message & Profile Photo if present -->
+            <div v-if="item.karaokeSong || item.rsvpMessage || item.hasPhoto" class="guest-details-box">
               <div v-if="item.karaokeSong" class="detail-song-row">
                 <span class="detail-song-text">
                   <i class="fa-solid fa-microphone-lines detail-icon" aria-hidden="true"></i>
@@ -375,6 +390,30 @@
                   <i :class="copiedKey === `g-song-${item.id}` ? 'fa-solid fa-check' : 'fa-solid fa-copy'" aria-hidden="true"></i>
                   {{ copiedKey === `g-song-${item.id}` ? 'Copiada' : 'Copiar' }}
                 </button>
+              </div>
+              <div v-if="item.hasPhoto" class="detail-photo-row">
+                <span class="detail-photo-text">
+                  <i class="fa-solid fa-camera-retro detail-icon" aria-hidden="true"></i>
+                  Foto de perfil lista
+                </span>
+                <div class="detail-photo-actions">
+                  <button
+                    type="button"
+                    class="song-copy-chip"
+                    @click="openPhotoModal(item)"
+                  >
+                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                    Ver
+                  </button>
+                  <a
+                    :href="photoDownloadUrl(item)"
+                    download
+                    class="song-copy-chip photo-dl-link"
+                  >
+                    <i class="fa-solid fa-download" aria-hidden="true"></i>
+                    Descargar
+                  </a>
+                </div>
               </div>
               <p v-if="item.rsvpMessage" class="detail-msg-text">
                 <i class="fa-regular fa-comment detail-icon" aria-hidden="true"></i>
@@ -483,11 +522,29 @@
             class="karaoke-item"
           >
             <span class="karaoke-index">{{ idx + 1 }}</span>
+            <button
+              v-if="item.hasPhoto"
+              type="button"
+              class="karaoke-avatar-btn"
+              title="Ver foto de perfil"
+              @click="openPhotoModal(item)"
+            >
+              <img :src="photoUrl(item)" :alt="`Foto de ${item.name}`" class="guest-avatar-img" />
+            </button>
             <div class="karaoke-info">
               <p class="karaoke-song-title">{{ item.karaokeSong }}</p>
               <p class="karaoke-guest-sub">Pedida por {{ item.name }}</p>
             </div>
             <div class="karaoke-row-actions">
+              <a
+                v-if="item.hasPhoto"
+                :href="photoDownloadUrl(item)"
+                download
+                class="mini-dl-photo"
+                title="Descargar foto"
+              >
+                <i class="fa-solid fa-download" aria-hidden="true"></i>
+              </a>
               <button
                 type="button"
                 class="btn-copy-song"
@@ -557,6 +614,60 @@
         </div>
       </section>
     </template>
+
+    <!-- Lightbox Modal de Foto -->
+    <Transition name="fade">
+      <div
+        v-if="previewPhotoGuest"
+        class="photo-lightbox-backdrop"
+        @click.self="closePhotoModal"
+      >
+        <div class="photo-lightbox-card">
+          <button
+            type="button"
+            class="photo-lightbox-close"
+            aria-label="Cerrar"
+            @click="closePhotoModal"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+
+          <img
+            :src="photoUrl(previewPhotoGuest)"
+            :alt="`Foto de ${previewPhotoGuest.name}`"
+            class="photo-lightbox-img"
+          />
+
+          <div class="photo-lightbox-meta">
+            <h3 class="photo-lightbox-name">{{ previewPhotoGuest.name }}</h3>
+            <p v-if="previewPhotoGuest.karaokeSong" class="photo-lightbox-song">
+              <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
+              {{ previewPhotoGuest.karaokeSong }}
+            </p>
+          </div>
+
+          <div class="photo-lightbox-actions">
+            <a
+              :href="photoDownloadUrl(previewPhotoGuest)"
+              download
+              class="btn-action btn-secondary"
+            >
+              <i class="fa-solid fa-download" aria-hidden="true"></i>
+              Descargar foto
+            </a>
+            <button
+              type="button"
+              class="btn-action btn-danger-outline"
+              :disabled="isSaving"
+              @click="removeGuestPhoto(previewPhotoGuest.id)"
+            >
+              <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+              Quitar foto
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -582,6 +693,8 @@ const isSaving = ref(false);
 const storageError = ref('');
 const importSuccess = ref('');
 const jsonFileInput = ref<HTMLInputElement | null>(null);
+const photoCacheBust = ref(Date.now());
+const previewPhotoGuest = ref<InvitationRecord | null>(null);
 
 const manualSongGuest = ref('');
 const manualSongTitle = ref('');
@@ -651,6 +764,7 @@ const fetchInvitations = async () => {
         }
       }
       guestList.value = data.invitations;
+      photoCacheBust.value = Date.now();
       writeBackup(data.invitations);
     }
   } catch {
@@ -697,6 +811,21 @@ const sentCount = computed(() => guestList.value.filter((g) => g.sent).length);
 const yesCount = computed(() => guestList.value.filter((g) => g.rsvpStatus === 'si').length);
 const noCount = computed(() => guestList.value.filter((g) => g.rsvpStatus === 'no').length);
 const pendingCount = computed(() => guestList.value.filter((g) => g.rsvpStatus === 'pending').length);
+const photoCount = computed(() => guestList.value.filter((g) => g.hasPhoto).length);
+
+const photoUrl = (item: InvitationRecord) =>
+  `/api/photo?id=${encodeURIComponent(item.id)}&v=${photoCacheBust.value}`;
+
+const photoDownloadUrl = (item: InvitationRecord) =>
+  `/api/photo?id=${encodeURIComponent(item.id)}&download=1`;
+
+const openPhotoModal = (item: InvitationRecord) => {
+  previewPhotoGuest.value = item;
+};
+
+const closePhotoModal = () => {
+  previewPhotoGuest.value = null;
+};
 
 const karaokeList = computed(() =>
   guestList.value.filter((item) => item.karaokeSong && item.karaokeSong.trim().length > 0)
@@ -919,6 +1048,19 @@ const patchGuest = async (payload: Record<string, unknown>) => {
     return;
   }
   guestList.value = data.invitations;
+  photoCacheBust.value = Date.now();
+};
+
+const removeGuestPhoto = async (id: string) => {
+  isSaving.value = true;
+  try {
+    await patchGuest({ id, photoData: '' });
+    if (previewPhotoGuest.value?.id === id) {
+      previewPhotoGuest.value = null;
+    }
+  } finally {
+    isSaving.value = false;
+  }
 };
 
 const toggleSent = (item: InvitationRecord) => {
@@ -1184,7 +1326,7 @@ const handleJsonFileSelect = async (event: Event) => {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 
@@ -1579,6 +1721,50 @@ const handleJsonFileSelect = async (event: Event) => {
   gap: 8px;
 }
 
+.guest-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.guest-avatar-btn,
+.karaoke-avatar-btn {
+  padding: 0;
+  border: 2px solid rgba(212, 127, 160, 0.55);
+  border-radius: 50%;
+  background: #ffffff;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(158, 75, 108, 0.16);
+  transition: transform 0.15s;
+}
+
+.guest-avatar-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.karaoke-avatar-btn {
+  width: 38px;
+  height: 38px;
+}
+
+.guest-avatar-btn:hover,
+.karaoke-avatar-btn:hover {
+  transform: scale(1.06);
+}
+
+.guest-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
 .guest-item-info {
   display: flex;
   align-items: baseline;
@@ -1686,6 +1872,38 @@ const handleJsonFileSelect = async (event: Event) => {
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+
+.detail-photo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.detail-photo-text {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #4f2a3a;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detail-photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.photo-dl-link {
+  background: #ffffff;
 }
 
 .detail-msg-text {
@@ -1806,7 +2024,8 @@ const handleJsonFileSelect = async (event: Event) => {
   cursor: pointer;
 }
 
-.mini-del-song {
+.mini-del-song,
+.mini-dl-photo {
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -1815,11 +2034,119 @@ const handleJsonFileSelect = async (event: Event) => {
   color: #9e4b6c;
   font-size: 0.75rem;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.mini-dl-photo {
+  border-color: rgba(212, 127, 160, 0.5);
+  color: #8c4764;
 }
 
 .manual-song-form {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.photo-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(19, 12, 18, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 9999;
+}
+
+.photo-lightbox-card {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  background: #ffffff;
+  color: #1f2122;
+  border-radius: 22px;
+  border: 1px solid rgba(212, 127, 160, 0.4);
+  padding: 20px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.photo-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f9eef2;
+  color: #7c3853;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-lightbox-img {
+  width: 100%;
+  max-height: 56dvh;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #f8f4f6;
+}
+
+.photo-lightbox-meta {
+  text-align: center;
+}
+
+.photo-lightbox-name {
+  font-family: 'Parisienne', 'Alex Brush', cursive;
+  font-size: 1.9rem;
+  color: #3a2b32;
+  line-height: 1.1;
+}
+
+.photo-lightbox-song {
+  margin-top: 4px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #8c4764;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.photo-lightbox-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-danger-outline {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #9f1239;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>
